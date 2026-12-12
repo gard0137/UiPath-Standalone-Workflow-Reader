@@ -2,6 +2,8 @@
 
 A single-file, read-only viewer for UiPath XAML projects. Use it to trace automation logic, inspect expressions, and review arguments before rebuilding a workflow in Automation Anywhere. It runs locally in a browser using built-in browser APIs and requires no UiPath installation, license, or third-party libraries.
 
+![REFramework’s four-state diagram with Initialization selected and its outgoing transitions visible in Properties](docs/screenshots/state-machine.png)
+
 ## Open a project
 
 1. Download [Workflow Reader.html](./Workflow%20Reader.html) using GitHub’s **Download raw file** button, or clone this repository.
@@ -14,6 +16,14 @@ A single-file, read-only viewer for UiPath XAML projects. Use it to trace automa
 - Select an activity to inspect its saved properties. Use the **Variables** and **Arguments** tabs below the canvas to review declarations, directions, types, scopes, and defaults.
 - On an **Invoke Workflow File** activity, choose **View arguments** to see the caller’s input expressions and output destinations. Choose **Open workflow** to follow a literal file path within the loaded project. For paths computed at runtime, select the destination in Project Explorer.
 - Drag file tabs to reorder them. Drag panel dividers to resize the workspace, or click a panel heading to collapse it.
+
+In REFramework’s `InitAllSettings.xaml`, the row loop checks for a nonempty name before adding the row’s value to `out_Config`. The Arguments panel shows the inputs and output for the workflow.
+
+![Expanded row loop showing the If condition, dictionary assignment, and workflow argument declarations](docs/screenshots/nested-workflow.png)
+
+On the calling activity, **View arguments** shows where each value comes from and where it goes. Here, the caller receives `out_Config` in its `Config` variable.
+
+![Invoke arguments dialog showing the configuration file and sheet inputs and the output mapped to Config](docs/screenshots/invoke-arguments.png)
 
 ## Local storage and recent projects
 
