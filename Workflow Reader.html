@@ -1,0 +1,3223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Workflow Reader</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        font:
+          14px/1.45 "Segoe UI",
+          Arial,
+          sans-serif;
+        color: #242424;
+        background: #f8f8f8;
+        --ink: #171717;
+        --line: #dcdcdc;
+        --accent: #262626;
+      }
+      body {
+        margin: 0;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        color: inherit;
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 11px;
+      }
+      button:hover {
+        border-color: var(--accent);
+        background: #f4f4f4;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #666666;
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      header {
+        background: var(--ink);
+        color: white;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 20px;
+      }
+      header strong {
+        font-size: 20px;
+        letter-spacing: -0.6px;
+        margin-right: auto;
+      }
+      header .primary {
+        background: #ffffff;
+        border-color: #ffffff;
+        color: #161616;
+      }
+      header button {
+        color: white;
+        background: transparent;
+        border-color: #7e7e7e;
+      }
+      header button:hover {
+        background: #505050;
+        color: white;
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(175px, 18%) minmax(0, 1fr) minmax(
+            235px,
+            24%
+          );
+        height: calc(100vh - 57px);
+      }
+      aside,
+      main {
+        min-width: 0;
+        overflow: auto;
+      }
+      aside {
+        background: white;
+        padding: 18px;
+        border-right: 1px solid var(--line);
+      }
+      aside:last-child {
+        border: 0;
+        border-left: 1px solid var(--line);
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 12px;
+      }
+      h1 {
+        font-size: clamp(23px, 3vw, 35px);
+        letter-spacing: -1.2px;
+        line-height: 1.15;
+      }
+      h2 {
+        font-size: 17px;
+        letter-spacing: -0.3px;
+      }
+      h3 {
+        font-size: 13px;
+        margin-top: 18px;
+      }
+      small,
+      .muted {
+        color: #616161;
+      }
+      #explorer button,
+      .link {
+        border: 0;
+        background: transparent;
+        text-align: left;
+        color: var(--accent);
+        overflow-wrap: anywhere;
+      }
+      #explorer button {
+        width: 100%;
+        display: block;
+        padding: 7px;
+      }
+      #explorer .current,
+      .link:hover {
+        background: #eeeeee;
+      }
+      #explorer {
+        margin-top: 10px;
+      }
+      #filter {
+        width: 100%;
+        padding: 7px;
+        border-radius: 5px;
+        border: 1px solid var(--line);
+      }
+      main {
+        background-color: #f8f8f8;
+        background-image: radial-gradient(#d5d5d5 0.8px, transparent 0.8px);
+        background-size: 17px 17px;
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+        background: #fff;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .toolbar button {
+        padding: 3px 7px;
+      }
+      .toolbar .link {
+        max-width: 190px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #content {
+        padding: 24px;
+      }
+      .empty {
+        max-width: 460px;
+        margin: 14vh auto 0;
+      }
+      .empty p {
+        margin: 15px 0 22px;
+      }
+      .heading {
+        margin-bottom: 18px;
+      }
+      .kind {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .title {
+        display: block;
+        font-weight: 650;
+        overflow-wrap: anywhere;
+      }
+      .activity {
+        display: block;
+        text-align: left;
+        width: 100%;
+        padding: 11px 14px;
+        box-shadow: 0 1px 3px #1717170d;
+        border-left: 4px solid #797979;
+      }
+      .activity.selected,
+      .graphnode.selected {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      .activity .hint {
+        display: block;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font:
+          12px/1.5 Consolas,
+          monospace;
+        color: #5a5a5a;
+        max-height: 4.5em;
+        overflow: hidden;
+      }
+      .stack {
+        max-width: 680px;
+        margin: auto;
+      }
+      .connector {
+        text-align: center;
+        color: #7b7b7b;
+        height: 22px;
+      }
+      .group {
+        border-left: 2px solid #c0c0c0;
+        padding-left: 12px;
+        margin: 14px 0;
+      }
+      .group h3 {
+        color: #5a5a5a;
+      }
+      .graphwrap {
+        overflow: auto;
+        background: #ffffff88;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .graph {
+        position: relative;
+      }
+      .graph svg {
+        position: absolute;
+        inset: 0;
+        overflow: visible;
+        pointer-events: none;
+      }
+      .graphnode {
+        position: absolute;
+        width: 148px;
+        height: 70px;
+        text-align: left;
+        padding: 7px 10px;
+        border: 1.5px solid #868686;
+        overflow: hidden;
+      }
+      .graphnode .title {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        line-height: 1.15;
+      }
+      .graphnode .kind {
+        font-size: 9px;
+        letter-spacing: 0.7px;
+      }
+      .edgelabel {
+        position: absolute;
+        z-index: 1;
+        background: #f6f6f6;
+        border: 1px solid #d7d7d7;
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-size: 11px;
+        line-height: 18px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .start {
+        background: #ededed;
+      }
+      .edge {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin: 4px 0;
+      }
+      .edge .link {
+        padding: 2px 4px;
+        text-decoration: underline;
+      }
+      .paneltitle {
+        overflow-wrap: anywhere;
+      }
+      .props {
+        margin: 8px 0 16px;
+      }
+      .props dt {
+        font-size: 12px;
+        color: #616161;
+        margin-top: 10px;
+        overflow-wrap: anywhere;
+      }
+      .props dd,
+      pre {
+        margin: 1px 0 7px;
+        font:
+          12px/1.5 Consolas,
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        tab-size: 4;
+      }
+      .props dd {
+        padding: 5px 8px;
+        background: #f4f4f4;
+        border-radius: 3px;
+      }
+      details {
+        margin: 6px 0;
+        padding-left: 9px;
+        border-left: 1px solid var(--line);
+      }
+      summary {
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      #notice {
+        background: #f2f2f2;
+        padding: 9px 18px;
+        color: #494949;
+        white-space: pre-wrap;
+      }
+      #notice[hidden],
+      .toolbar[hidden] {
+        display: none;
+      }
+      .empty button {
+        background: var(--ink);
+        color: white;
+      }
+      .empty button:hover {
+        background: #515151;
+      }
+      .foot {
+        font-size: 12px;
+        color: #616161;
+        margin-top: 12px;
+      }
+      .inspector-actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      @media (max-width: 850px) {
+        .workspace {
+          grid-template-columns: 150px minmax(0, 1fr);
+          height: auto;
+          min-height: 90vh;
+        }
+        .workspace > aside:last-child {
+          grid-column: 2;
+          border-top: 1px solid var(--line);
+        }
+        main {
+          min-height: 50vh;
+        }
+        #content {
+          padding: 14px;
+        }
+      }
+      @media (max-width: 540px) {
+        header {
+          flex-wrap: wrap;
+        }
+        .workspace {
+          display: block;
+        }
+        .empty {
+          margin: 30px auto;
+        }
+        .workspace > aside {
+          max-height: 45vh;
+        }
+        header strong {
+          width: 100%;
+        }
+      }
+      [hidden] {
+        display: none !important;
+      }
+      :root {
+        --ink: #171717;
+        --line: #dddddd;
+        --accent: #262626;
+        font-family: Inter, "Segoe UI", sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      header {
+        flex: 0 0 54px;
+        padding: 8px 18px;
+        background: #141414;
+      }
+      header strong {
+        font-size: 18px;
+        font-weight: 630;
+        letter-spacing: -0.5px;
+      }
+      .workspace {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+        grid-template-columns: clamp(195px, 20vw, 292px) minmax(0, 1fr);
+      }
+      #project-pane {
+        background: #fafafa;
+        padding: 17px 12px;
+      }
+      #project-pane h2 {
+        font-size: 14px;
+        margin: 0 5px 13px;
+      }
+      #filter {
+        background: #fff;
+        padding: 7px 10px;
+        font-size: 13px;
+      }
+      #explorer {
+        font-size: 13px;
+        margin: 14px -4px;
+      }
+      #explorer button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 30px;
+        padding: 3px 6px;
+        color: #434343;
+        border-radius: 4px;
+      }
+      #explorer .folder-row {
+        font-weight: 600;
+      }
+      .file-children {
+        border-left: 1px solid #e2e2e2;
+        margin-left: 10px;
+        padding-left: 6px;
+      }
+      #explorer button:hover {
+        background: #efefef;
+      }
+      #explorer [aria-current="page"] {
+        background: #e4e4e4;
+        color: #141414;
+        font-weight: 600;
+      }
+      .file-name {
+        min-width: 0;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      .file-icon,
+      .folder-icon {
+        position: relative;
+        display: inline-block;
+        flex: none;
+        width: 14px;
+        height: 11px;
+        border: 1.3px solid #828282;
+        border-radius: 2px;
+      }
+      .folder-icon {
+        background: #ececec;
+      }
+      .folder-icon:before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: -4px;
+        width: 6px;
+        height: 3px;
+        border: 1px solid #828282;
+        border-bottom: 0;
+        border-radius: 2px 2px 0 0;
+      }
+      .file-icon {
+        width: 11px;
+        height: 14px;
+        margin-left: 12px;
+        background: white;
+      }
+      .file-icon:after {
+        content: "";
+        position: absolute;
+        top: 5px;
+        left: 2px;
+        width: 5px;
+        border-top: 1px solid #828282;
+        box-shadow: 0 3px #828282;
+      }
+      .caret {
+        width: 6px;
+        height: 6px;
+        border-right: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        transform: rotate(-45deg);
+        flex: none;
+      }
+      [aria-expanded="true"] > .caret {
+        transform: rotate(45deg);
+      }
+      .main-file {
+        margin-left: auto;
+        font-size: 10px;
+        font-weight: 500;
+        color: #505050;
+      }
+      #main {
+        background: #f5f5f5;
+      }
+      .toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        background: #fffffff5;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        min-height: 42px;
+      }
+      .toolbar > * {
+        flex: none;
+      }
+      #content {
+        max-width: 1600px;
+        margin: auto;
+        padding: 22px clamp(12px, 2.1vw, 32px) 60px;
+      }
+      .heading {
+        margin-bottom: 12px;
+      }
+      .heading h1 {
+        font-size: 26px;
+      }
+      .heading .kind {
+        color: #6f6f6f;
+      }
+      .canvas-tools {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+      .canvas-tools button,
+      .open-target,
+      .destination {
+        font-size: 12px;
+        padding: 4px 9px;
+      }
+      .mode[aria-pressed="true"] {
+        background: #242424;
+        color: white;
+        border-color: #242424;
+      }
+      .stack {
+        max-width: none;
+      }
+      .block {
+        --tone: #47717a;
+        min-width: 0;
+        background: white;
+        border: 1px solid #d8d8d8;
+        border-left: 3px solid var(--tone);
+        border-radius: 6px;
+        margin: 7px 0;
+        overflow: hidden;
+      }
+      .block.loop {
+        --tone: #277a70;
+      }
+      .block.branch {
+        --tone: #75618e;
+      }
+      .block.handling {
+        --tone: #895e2c;
+      }
+      .block.invoke {
+        --tone: #406d94;
+      }
+      .block-head {
+        position: relative;
+        display: flex;
+        gap: 3px;
+        align-items: center;
+        padding: 3px 7px;
+        background: #fbfbfb;
+      }
+      .block .activity {
+        padding: 5px 4px;
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        min-width: 0;
+        width: auto;
+        flex: 1;
+        border: 0;
+        box-shadow: none;
+        background: transparent;
+      }
+      .activity .kind {
+        font-size: 10px;
+        letter-spacing: 0.4px;
+        color: var(--tone);
+      }
+      .activity .title {
+        font-size: 13px;
+        line-height: 1.35;
+      }
+      .block-head:has(.activity.selected) {
+        background: color-mix(in srgb, var(--tone) 16%, white);
+      }
+      .activity.selected {
+        outline: 0;
+      }
+      .disclosure {
+        border: 0;
+        background: transparent;
+        padding: 2px 4px;
+        color: #5d5d5d;
+        width: 23px;
+        flex: none;
+      }
+      .block-body {
+        border-top: 1px solid #ececec;
+        padding: 5px 10px 6px 13px;
+      }
+      .block-body:empty {
+        display: none;
+      }
+      .block .block .block .block .block-body {
+        padding: 3px 4px 4px 6px;
+      }
+      .group {
+        padding: 0 0 0 9px;
+        margin: 5px 0;
+        border-left: 2px solid #dadada;
+      }
+      .group > h3 {
+        font-size: 11px;
+        letter-spacing: 0.7px;
+        text-transform: uppercase;
+        color: #676767;
+        margin: 7px 0 3px;
+      }
+      .data-row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 2px 0;
+        line-height: 1.4;
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+      .data-label {
+        color: #656565;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .data-row code {
+        font:
+          12px/1.5 Consolas,
+          monospace;
+        color: #393939;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+      .metadata {
+        font-size: 11px;
+        color: #696969;
+        border-left: 0;
+        margin: 4px 0;
+        padding: 0;
+      }
+      .metadata[open] > summary {
+        margin-bottom: 5px;
+      }
+      .metadata .block {
+        margin-left: 5px;
+      }
+      .open-target,
+      .destination {
+        color: #535353;
+      }
+      .graphwrap {
+        background-color: #fdfdfd;
+        background-image: radial-gradient(#d3d3d3 0.8px, transparent 0.8px);
+        background-size: 15px 15px;
+      }
+      .graphnode {
+        border: 1.5px solid #a4a4a4;
+        box-shadow: 0 2px 5px #35353514;
+        padding: 7px 10px;
+      }
+      .graphnode.start {
+        border-color: #777777;
+      }
+      .graphnode .title {
+        font-size: 14px;
+      }
+      .node-note {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        color: #626262;
+        font-size: 11px;
+        margin-top: 5px;
+      }
+      @media (max-width: 850px) {
+        #main {
+          min-height: 0;
+        }
+      }
+      @media (max-width: 540px) {
+        header {
+          flex-wrap: wrap;
+        }
+        header strong {
+          width: auto;
+        }
+        #content {
+          padding: 14px 7px 40px;
+        }
+        .block-body {
+          padding: 4px;
+        }
+        .group {
+          padding-left: 3px;
+        }
+        .block .block .block .block .block-body {
+          padding: 1px;
+        }
+        .block-head {
+          padding: 2px;
+        }
+        .block .activity {
+          gap: 3px;
+        }
+        .toolbar {
+          position: static;
+        }
+      }
+
+      header strong {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+header strong::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border: 2px solid #3d00c5;
+
+  border-radius: 4px;
+
+  /* background: linear-gradient( 90deg, transparent 42%, #ff4848 42% 55%, transparent 55% ), linear-gradient(transparent 45%, #ff4848 45% 55%, transparent 55%);
+} */
+}
+      .heading h1 {
+        font-size: clamp(24px, 2.3vw, 34px);
+        font-weight: 640;
+        color: #161616;
+      }
+      .heading .kind {
+        font-size: 10px;
+        letter-spacing: 1.55px;
+        margin-bottom: 3px;
+      }
+      .canvas-tools {
+        border-bottom: 1px solid #d6d6d6;
+        padding: 0 0 12px;
+        gap: 7px;
+      }
+      .jump,
+      .diagram-zoom {
+        font: inherit;
+        font-size: 12px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 5px;
+        background: white;
+        color: #474747;
+        max-width: min(280px, 100%);
+      }
+      .diagram-zoom {
+        margin-left: auto;
+      }
+      .graph {
+        margin-inline: auto;
+      }
+      .graphnode {
+        border-top: 3px solid #828282;
+        border-radius: 8px;
+      }
+      .graphnode.start {
+        background: #f0f0f0;
+        border-top-color: #6c6c6c;
+      }
+      .graphnode.final-state {
+        border-top-color: #7b7b7b;
+        background: #fafafa;
+      }
+      .edgelabel {
+        color: #4e4e4e;
+        background: #fdfdfd;
+      }
+      .activity-icon {
+        display: inline-grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        flex: none;
+        font:
+          600 16px/1 "Segoe UI Symbol",
+          "Segoe UI",
+          sans-serif;
+        color: var(--tone);
+        border: 1px solid color-mix(in srgb, var(--tone) 25%, white);
+        background: color-mix(in srgb, var(--tone) 10%, white);
+        border-radius: 5px;
+      }
+      .block {
+        scroll-margin-top: 55px;
+      }
+      .block-head {
+        background: color-mix(in srgb, var(--tone) 6%, white);
+      }
+      .block .activity {
+        align-items: center;
+        gap: 5px 8px;
+      }
+      .activity .title {
+        font-size: 14px;
+      }
+      .activity .kind {
+        margin-left: auto;
+        font-weight: 600;
+        letter-spacing: 0.7px;
+      }
+      .data-row {
+        display: grid;
+        grid-template-columns: minmax(72px, max-content) minmax(0, 1fr);
+        gap: 8px;
+        padding-block: 3px;
+      }
+      .data-row code {
+        font-size: 13px;
+      }
+      .data-label {
+        font-size: 12px;
+      }
+      .block-body > .metadata:last-child {
+        margin-block: 5px;
+      }
+      .group[data-role="Try"],
+      .group[data-role="Catches"],
+      .group[data-role="Finally"] {
+        border-left-width: 3px;
+      }
+      .group[data-role="Try"] {
+        border-color: #90bba9;
+      }
+      .group[data-role="Catches"] {
+        border-color: #d5ad78;
+      }
+      .group[data-role="Finally"] {
+        border-color: #9caabd;
+      }
+      .group > h3 {
+        font-size: 11px;
+      }
+      .group[data-role="Catches"] > h3 {
+        color: #805322;
+      }
+      @media (max-width: 650px) {
+        .activity .kind {
+          display: none;
+        }
+        .data-row {
+          display: block;
+        }
+        .data-label {
+          margin-right: 7px;
+        }
+        .activity-icon {
+          width: 18px;
+          height: 18px;
+          font-size: 13px;
+        }
+      }
+      .workflow-tabs {
+        display: flex;
+        align-items: stretch;
+        gap: 3px;
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow-x: auto;
+        padding: 2px;
+      }
+      .workflow-tab {
+        display: flex;
+        flex: none;
+        align-items: center;
+        border-bottom: 2px solid transparent;
+        border-radius: 4px 4px 0 0;
+      }
+      .workflow-tab.active {
+        background: #f1f1f1;
+        border-bottom-color: #222;
+      }
+      .workflow-tab button {
+        border: 0;
+        background: transparent;
+      }
+      .workflow-tab [role="tab"] {
+        cursor: grab;
+        padding: 6px 5px 6px 9px;
+        max-width: 260px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .workflow-tab.dragging {
+        opacity: 0.55;
+      }
+      .workflow-tab.drop-before {
+        box-shadow: inset 2px 0 #333;
+      }
+      .workflow-tab.drop-after {
+        box-shadow: inset -2px 0 #333;
+      }
+      .workflow-tab .close-tab {
+        padding: 2px 6px;
+        margin-right: 2px;
+        color: #555;
+      }
+      .workflow-tab button:hover {
+        background: #e8e8e8;
+      }
+      .workspace {
+        --project-default: clamp(180px, 17vw, 275px);
+        --properties-default: clamp(190px, 19vw, 310px);
+        --project-divider: 7px;
+        --properties-divider: 7px;
+        --variables-divider: 7px;
+        --side-min: min(140px, 26%);
+        --properties-min: var(--side-min);
+        --side-budget: calc(100% - min(320px, 38%) - var(--project-divider) - var(--properties-divider));
+        --project-width: clamp(var(--side-min), var(--preferred-project, var(--project-default)), calc(var(--side-budget) - var(--properties-min)));
+        --properties-width: clamp(var(--side-min), var(--preferred-properties, var(--properties-default)), calc(var(--side-budget) - var(--project-width)));
+        --variables-height: clamp(min(85px, 30%), var(--preferred-variables, clamp(136px, 22vh, 240px)), calc(100% - min(180px, 45%) - var(--variables-divider)));
+        display: grid;
+        grid-template-columns: var(--project-width) var(--project-divider) minmax(0, 1fr) var(--properties-divider) var(--properties-width);
+        grid-template-rows: minmax(0, 1fr) var(--variables-divider) var(--variables-height);
+        grid-template-areas:
+          "project project-grip canvas properties-grip properties"
+          "project project-grip variables-grip properties-grip properties"
+          "project project-grip variables properties-grip properties";
+        min-height: 0;
+      }
+      .workspace:has(#project-pane[hidden]) { --project-width: 34px; --project-divider: 0px; }
+      .workspace:has(#panel[hidden]) { --properties-width: 34px; --properties-min: 34px; --properties-divider: 0px; }
+      .workspace:has(#variables-body[hidden]) { --variables-height: 35px; --variables-divider: 0px; }
+      .panel-divider {
+        background: #f3f3f3;
+        display: grid;
+        place-items: center;
+        min-height: 0;
+        min-width: 0;
+        cursor: col-resize;
+        touch-action: none;
+        user-select: none;
+      }
+      .panel-divider::after { content: ""; width: 2px; height: 24px; border-radius: 2px; background: #aaa; }
+      .panel-divider[aria-orientation="horizontal"] { cursor: row-resize; }
+      .panel-divider[aria-orientation="horizontal"]::after { width: 28px; height: 2px; }
+      .panel-divider:is(:hover, :focus-visible, .resizing) { background: #d5d5d5; }
+      .panel-divider:focus-visible { outline-offset: -2px; }
+      #project-grip { grid-area: project-grip; }
+      #properties-grip { grid-area: properties-grip; }
+      #variables-grip { grid-area: variables-grip; }
+      .workspace:has(#project-pane[hidden]) #project-grip,
+      .workspace:has(#panel[hidden]) #properties-grip,
+      .workspace:has(#variables-body[hidden]) #variables-grip { display: none; }
+      #main { grid-area: canvas; min-height: 0; }
+      .project-dock { grid-area: project; border-right: 1px solid var(--line); }
+      .properties-dock { grid-area: properties; border: 0; border-left: 1px solid var(--line); }
+      .variables-dock { grid-area: variables; border-top: 1px solid var(--line); }
+      .workspace .side-dock, .variables-dock {
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+        overflow: hidden;
+        min-width: 0;
+        min-height: 0;
+        max-height: none;
+        background: white;
+      }
+      .panel-body { flex: 1; min-height: 0; overflow: auto; }
+      #panel { padding: 12px; }
+      .panel-toggle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        padding: 8px 10px;
+        background: #f5f5f5;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .panel-toggle::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(45deg);
+      }
+      .panel-toggle[aria-expanded="false"]::before { transform: rotate(-45deg); }
+      .side-dock .panel-toggle[aria-expanded="false"] {
+        writing-mode: vertical-rl;
+        align-self: stretch;
+        padding: 12px 7px;
+      }
+      .variables-heading {
+        display: flex; flex: none; align-items: center; gap: 4px;
+        background: #f5f5f5; min-height: 34px;
+      }
+      .data-tabs { display: flex; }
+      .data-tabs button { font-size: 13px; border: none; border-radius: 0; background: transparent; border-bottom: 2px solid transparent; }
+      .data-tabs [aria-selected="true"] { font-weight: 600; border-bottom-color: #222; }
+      #variable-filter { font: inherit; font-size: 12px; margin-left: auto; margin-right: 8px; min-width: 0; }
+      #mapping-dialog, #recent-dialog { width: min(760px, 94vw); max-height: 80vh; padding: 18px; border: 1px solid var(--line); border-radius: 8px; }
+      #mapping-dialog::backdrop, #recent-dialog::backdrop { background: #0005; }
+      #recent-dialog { width: min(520px, 94vw); }
+      #recent-list { display: grid; gap: 6px; margin-top: 10px; }
+      .recent-project { text-align: left; display: grid; gap: 3px; overflow-wrap: anywhere; }
+      .recent-project[aria-current="true"] { border-color: #666; background: #f5f5f5; }
+      .mapping-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+      #mapping-target { overflow-wrap: anywhere; }
+      .block-head:has(.mapping-button) { flex-wrap: wrap; }
+      .variables-dock:has(#variables-body[hidden]) #variable-filter { display: none; }
+      #variables-body .muted { margin: 12px; }
+      .variable-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+      .variable-table th, .variable-table td {
+        text-align: left; vertical-align: top; padding: 5px 10px;
+        border-bottom: 1px solid #e8e8e8; overflow-wrap: anywhere;
+      }
+      .variable-table th { position: sticky; top: 0; background: #fafafa; color: #555; }
+      .variable-table td:last-child { font-family: Consolas, monospace; white-space: pre-wrap; }
+      @media (max-width: 750px) {
+        .workspace { --project-default: min(26vw, 180px); --properties-default: min(26vw, 190px); }
+        .variable-table { min-width: 340px; }
+        .side-dock .panel-toggle { overflow-wrap: anywhere; }
+        #project-pane, #panel { padding: 8px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>UiPath Standalone Workflow Reader</strong
+      ><button id="recent-projects">Recent projects</button><button id="forget-session" hidden>Forget this project</button><button id="openFiles">Open files</button
+      ><button id="openFolder" class="primary">Open project folder</button>
+    </header>
+    <input id="files" type="file" accept=".xaml,.json" multiple hidden /><input
+      id="folder"
+      type="file"
+      webkitdirectory
+      multiple
+      hidden
+    />
+    <div id="notice" role="status" hidden></div>
+    <div class="workspace">
+      <aside class="side-dock project-dock" aria-label="Project explorer">
+        <button class="panel-toggle" aria-controls="project-pane" aria-expanded="true">Project explorer</button>
+        <div id="project-pane" class="panel-body">
+          <input id="filter" aria-label="Filter workflow files" placeholder="Filter workflows" disabled />
+          <div id="explorer"><p class="muted">No project open</p></div>
+        </div>
+      </aside>
+      <div id="project-grip" class="panel-divider" role="separator" tabindex="0" aria-label="Resize Project explorer" aria-controls="project-pane" aria-orientation="vertical"></div>
+      <main id="main">
+        <nav
+          id="nav"
+          class="toolbar"
+          aria-label="Workflow navigation"
+          hidden
+        ></nav>
+        <section id="content">
+          <div class="empty">
+            <h1>Open a workflow</h1>
+            <p>
+              Select the folder containing <b>project.json</b> to follow calls
+              across your project, or open an individual XAML file. The reader saves
+              a local copy of the workflows in this browser so you can resume later.
+            </p>
+            <button id="demo">Explore an example</button>
+          </div>
+        </section>
+      </main>
+      <div id="properties-grip" class="panel-divider" role="separator" tabindex="0" aria-label="Resize Properties" aria-controls="panel" aria-orientation="vertical"></div>
+      <aside class="side-dock properties-dock" aria-label="Properties">
+        <button id="inspector" class="panel-toggle" aria-controls="panel" aria-expanded="true">Properties</button>
+        <div id="panel" class="panel-body">
+          <p class="muted">Select an activity to inspect its properties.</p>
+        </div>
+      </aside>
+      <div id="variables-grip" class="panel-divider" role="separator" tabindex="0" aria-label="Resize Variables and Arguments" aria-controls="variables-body" aria-orientation="horizontal"></div>
+      <section class="variables-dock" aria-label="Variables and arguments">
+        <div class="variables-heading">
+          <button class="panel-toggle" aria-label="Collapse variables and arguments" aria-controls="variables-body" aria-expanded="true"></button>
+          <div class="data-tabs" role="tablist" aria-label="Workflow data">
+            <button id="variables-tab" role="tab" aria-selected="true" aria-controls="variables-body">Variables</button>
+            <button id="arguments-tab" role="tab" aria-selected="false" aria-controls="variables-body" tabindex="-1">Arguments</button>
+          </div>
+          <select id="variable-filter" aria-label="Variable scope">
+            <option value="all">Whole workflow</option>
+            <option value="scope">Selected activity scope</option>
+          </select>
+        </div>
+        <div id="variables-body" class="panel-body" role="tabpanel" aria-labelledby="variables-tab">
+          <p class="muted">Open a workflow to view its variables.</p>
+        </div>
+      </section>
+    </div>
+    <dialog id="recent-dialog" aria-labelledby="recent-title">
+      <div class="mapping-heading">
+        <h2 id="recent-title">Recent projects</h2>
+        <form method="dialog"><button autofocus>Close</button></form>
+      </div>
+      <div id="recent-list"></div>
+    </dialog>
+    <dialog id="mapping-dialog" aria-labelledby="mapping-title">
+      <div class="mapping-heading">
+        <h2 id="mapping-title">Invoke arguments</h2>
+        <form method="dialog"><button autofocus>Close</button></form>
+      </div>
+      <p id="mapping-target" class="muted"></p>
+      <div id="mapping-values"></div>
+    </dialog>
+    <script>
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+      const X = "http://schemas.microsoft.com/winfx/2006/xaml";
+      const WF = "http://schemas.microsoft.com/netfx/2009/xaml/activities";
+      const diagram = (e) =>
+        e.namespaceURI === WF &&
+        ["Flowchart", "StateMachine"].includes(e.localName);
+      const nodeType = (e) =>
+        e.namespaceURI === WF &&
+        ["State", "FlowStep", "FlowDecision", "FlowSwitch"].includes(
+          e.localName,
+        );
+      const elements = (e) => Array.from(e.children);
+      const ownText = (e) =>
+        Array.from(e.childNodes)
+          .filter((n) => n.nodeType === 3 || n.nodeType === 4)
+          .map((n) => n.nodeValue)
+          .join("")
+          .trim();
+      const property = (e, p) =>
+        elements(e).find((c) => c.localName === e.localName + "." + p);
+      const readable = (s) => s.replace(/([a-z])([A-Z])/g, "$1 $2");
+      const propLabel = (e) => readable(e.localName.split(".").pop());
+      const xattr = (e, p) => e.getAttributeNS(X, p);
+      const isRef = (e) => e?.namespaceURI === X && e.localName === "Reference";
+      const design = (n) =>
+        /\/xaml\/activities\/(presentation|debugger)$/.test(
+          n.namespaceURI || "",
+        ) && !n.localName.includes("Annotation");
+      const setup = (e) =>
+        [
+          "TextExpression.NamespacesForImplementation",
+          "TextExpression.ReferencesForImplementation",
+          "VisualBasic.Settings",
+          "CSharp.Settings",
+        ].includes(e.localName);
+      const visible = (e) => elements(e).filter((c) => !design(c) && !setup(c));
+      const propValue = (e, p) => {
+        const child = property(e, p);
+        return e.getAttribute(p) ?? (child ? child.textContent.trim() : "");
+      };
+      const label = (e) =>
+        e.getAttribute("DisplayName") ||
+        e.getAttribute("Name") ||
+        xattr(e, "Key") ||
+        propLabel(e);
+      function el(tag, txt, cls) {
+        const n = document.createElement(tag);
+        if (txt != null) n.textContent = txt;
+        if (cls) n.className = cls;
+        return n;
+      }
+      function btn(txt, fn, cls) {
+        const b = el("button", txt, cls);
+        b.type = "button";
+        b.addEventListener("click", fn);
+        return b;
+      }
+      function status(msg = "") {
+        $("notice").textContent = msg;
+        $("notice").hidden = !msg;
+      }
+      let project = new Map(),
+        models = new Map(),
+        frames = [],
+        selected = null,
+        activeMain = "",
+        generation = 0,
+        request = 0,
+        graph = null;
+      const here = () => frames.at(-1);
+      let openTabs = new Map();
+      function normalize(path) {
+        const parts = [];
+        for (const p of path.replaceAll("\\", "/").split("/")) {
+          if (!p || p === ".") continue;
+          if (p === ".." && parts.length && parts.at(-1) !== "..") parts.pop();
+          else parts.push(p);
+        }
+        return parts.join("/");
+      }
+      const key = (p) => normalize(p).toLowerCase();
+      function filePath(p) {
+        return project.get(key(p))?.path;
+      }
+      async function readFile(file) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const little = (bytes[0] === 255 && bytes[1] === 254) || bytes[1] === 0;
+        const big = (bytes[0] === 254 && bytes[1] === 255) || bytes[0] === 0;
+        return new TextDecoder(
+          little ? "utf-16le" : big ? "utf-16be" : "utf-8",
+          {
+            fatal: true,
+          },
+        ).decode(bytes);
+      }
+      function parse(source) {
+        if (/<!DOCTYPE\s/i.test(source))
+          throw Error(
+            "This viewer supports workflow files without document type declarations.",
+          );
+        const doc = new DOMParser().parseFromString(source, "application/xml");
+        if (doc.getElementsByTagNameNS("*", "parsererror").length)
+          throw Error(
+            "Invalid XML. Check that the file is an intact workflow source file.",
+          );
+        const root = doc.documentElement,
+          refs = new Map(),
+          dup = new Set(),
+          layout = new Map(),
+          variables = [];
+        for (const e of doc.getElementsByTagName("*")) {
+          if (e.namespaceURI === WF && e.localName === "Variable") {
+            for (let p = e.parentElement; p; p = p.parentElement) {
+              if (p.localName.endsWith(".Variables") && p.parentElement) {
+                variables.push({declaration: e, owner: p.parentElement});
+                break;
+              }
+              if (p.namespaceURI === WF && !p.localName.includes(".")) break;
+            }
+          }
+          const name = xattr(e, "Name");
+          if (name) {
+            if (refs.has(name)) dup.add(name);
+            refs.set(name, e);
+          }
+          if (e.localName === "ViewStateData" && design(e))
+            layout.set(e.getAttribute("Id"), e);
+        }
+        for (const name of dup) refs.delete(name);
+        const body =
+          root.localName === "Activity"
+            ? visible(root).find(
+                (c) => !c.localName.includes(".") && c.namespaceURI !== X,
+              ) || root
+            : root;
+        return {
+          root,
+          body,
+          refs,
+          layout,
+          variables,
+        };
+      }
+      function resolveRef(e, m) {
+        if (!isRef(e)) return e;
+        return m.refs.get(e.getAttribute("Name") || ownText(e)) || null;
+      }
+      function target(e, p, m) {
+        const wrapper = property(e, p),
+          c = wrapper?.firstElementChild;
+        if (c) return resolveRef(c, m);
+        const val = e.getAttribute(p) || wrapper?.textContent.trim() || "";
+        const match = val.match(
+          /^\{(?:[\w.-]+:)?Reference\s+(?:Name\s*=\s*)?([^}]+)\}$/,
+        );
+        return match ? m.refs.get(match[1].trim()) || null : null;
+      }
+      function graphData(container, m) {
+        const nodes = [],
+          edges = [];
+        function scan(parent) {
+          for (const c of visible(parent)) {
+            if (diagram(c)) continue;
+            if (nodeType(c)) nodes.push(c);
+            scan(c);
+          }
+        }
+        scan(container);
+        const state = container.localName === "StateMachine",
+          start = target(container, state ? "InitialState" : "StartNode", m);
+        function add(from, to, caption, detail, missing = "") {
+          edges.push({
+            from,
+            to: nodes.includes(to) ? to : null,
+            caption,
+            detail,
+            missing,
+          });
+        }
+        function edgeProp(n, p, caption = p) {
+          if (n.hasAttribute(p) || property(n, p))
+            add(n, target(n, p, m), caption, null, propValue(n, p));
+        }
+        for (const n of nodes) {
+          if (n.localName === "State") {
+            const ts = property(n, "Transitions");
+            for (const tr of (ts ? visible(ts) : visible(n)).filter(
+              (c) => c.localName === "Transition" || isRef(c),
+            )) {
+              const t = resolveRef(tr, m);
+              if (!t || t.localName !== "Transition") continue;
+              add(
+                n,
+                target(t, "To", m),
+                label(t),
+                t,
+                t.getAttribute("To") || "",
+              );
+            }
+          } else if (n.localName === "FlowDecision") {
+            edgeProp(n, "True");
+            edgeProp(n, "False");
+          } else if (n.localName === "FlowStep") {
+            edgeProp(n, "Next");
+          } else {
+            edgeProp(n, "Default");
+            const cases = property(n, "Cases");
+            for (const c of cases ? visible(cases) : visible(n)) {
+              if (c.hasAttributeNS(X, "Key"))
+                add(
+                  n,
+                  resolveRef(c, m),
+                  "Case " + xattr(c, "Key"),
+                  null,
+                  ownText(c),
+                );
+            }
+          }
+        }
+        return {
+          nodes,
+          edges,
+          start,
+          state,
+          m,
+        };
+      }
+      function actionOf(n) {
+        return (
+          property(n, "Action")?.firstElementChild ||
+          visible(n).find(
+            (c) => !c.localName.includes(".") && !nodeType(c) && !isRef(c),
+          )
+        );
+      }
+      function nodeLabel(n, i) {
+        if (
+          n.localName === "FlowStep" &&
+          !n.hasAttribute("DisplayName") &&
+          actionOf(n)
+        )
+          return label(actionOf(n));
+        return (
+          n.getAttribute("DisplayName") || readable(n.localName) + " " + (i + 1)
+        );
+      }
+      function viewValue(n, m, name) {
+        const id = Array.from(n.attributes).find(
+          (a) => a.localName === "WorkflowViewState.IdRef",
+        )?.value;
+        const scope =
+          m.layout.get(id) ||
+          elements(n).find(
+            (c) => c.localName === "WorkflowViewStateService.ViewState",
+          );
+        if (!scope) return "";
+        return (
+          Array.from(scope.getElementsByTagName("*"))
+            .find((c) => xattr(c, "Key") === name)
+            ?.textContent.trim() || ""
+        );
+      }
+      function pair(value) {
+        const numbers = value.split(",").map(Number);
+        return numbers.length === 2 && numbers.every(Number.isFinite)
+          ? numbers
+          : null;
+      }
+      function savedDiagram(g) {
+        const points = g.nodes.map((n) =>
+          pair(viewValue(n, g.m, "ShapeLocation")),
+        );
+        if (!points.length || !points.every(Boolean)) return null;
+        const sizes = g.nodes.map(
+          (n) => pair(viewValue(n, g.m, "ShapeSize")) || [148, 70],
+        );
+        if (sizes.some((size) => size.some((v) => v <= 0 || v > 4000)))
+          return null;
+        const routes = g.edges.map((e) => {
+          const field = e.detail || e.from;
+          const names =
+            e.detail || e.from.localName === "FlowStep"
+              ? ["ConnectorLocation"]
+              : [e.caption + "Connector", e.caption + "ConnectorLocation"];
+          const value = names
+            .map((k) => viewValue(field, g.m, k))
+            .find(Boolean);
+          if (!value) return null;
+          const points = value.split(/\s+/).map(pair);
+          return points.length >= 2 && points.every(Boolean) ? points : null;
+        });
+        const all = points.concat(...routes.filter(Boolean));
+        const x = Math.min(...all.map((p) => p[0])) - 32,
+          y = Math.min(...all.map((p) => p[1])) - 32;
+        const shift = (p) => [p[0] - x, p[1] - y];
+        if (all.some((p) => p[0] - x > 16000 || p[1] - y > 16000)) return null;
+        return {
+          points: points.map(shift),
+          sizes,
+          routes: routes.map((r) => r?.map(shift)),
+        };
+      }
+      function positions(g) {
+        // Layer by the shortest path from the start, keeping cycles finite.
+        const depth = new Map(),
+          rows = new Map(),
+          queue = [];
+        for (const seed of [g.start, ...g.nodes]) {
+          if (!g.nodes.includes(seed) || depth.has(seed)) continue;
+          depth.set(seed, depth.size ? Math.max(...depth.values()) + 1 : 0);
+          queue.push(seed);
+          for (let i = 0; i < queue.length; i++) {
+            const n = queue[i];
+            for (const e of g.edges) {
+              if (e.from !== n || !e.to || depth.has(e.to)) continue;
+              depth.set(e.to, depth.get(n) + 1);
+              queue.push(e.to);
+            }
+          }
+          queue.length = 0;
+        }
+        return g.nodes.map((n) => {
+          const d = depth.get(n),
+            r = rows.get(d) || 0;
+          rows.set(d, r + 1);
+          return [36 + r * 220, 36 + d * 125];
+        });
+      }
+      function svg(tag, attrs) {
+        const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+        return n;
+      }
+      function drawGraph(g) {
+        const wrap = el("div", null, "graphwrap"),
+          board = el("div", null, "graph");
+        const layout = savedDiagram(g),
+          pts = layout?.points || positions(g);
+        const sizes = layout?.sizes || g.nodes.map(() => [148, 70]);
+        const routePoints = (layout?.routes || []).filter(Boolean).flat();
+        const w = Math.max(
+          250,
+          ...pts.map((p, i) => p[0] + sizes[i][0] + 48),
+          ...routePoints.map((p) => p[0] + 28),
+        );
+        const h = Math.max(
+          120,
+          ...pts.map((p, i) => p[1] + sizes[i][1] + 40),
+          ...routePoints.map((p) => p[1] + 28),
+        );
+        board.style.width = w + "px";
+        board.style.height = h + "px";
+        const lines = svg("svg", {
+            width: w,
+            height: h,
+            "aria-hidden": "true",
+          }),
+          defs = svg("defs", {}),
+          marker = svg("marker", {
+            id: "arrow",
+            markerWidth: 8,
+            markerHeight: 8,
+            refX: 7,
+            refY: 4,
+            orient: "auto",
+          });
+        marker.append(
+          svg("path", {
+            d: "M0 0 L8 4 L0 8 z",
+            fill: "#757575",
+          }),
+        );
+        defs.append(marker);
+        lines.append(defs);
+        board.append(lines);
+        // Prefer a label near a long segment and keep labels clear of activity cards.
+        const occupied = pts.map(([x, y], i) => ({
+          x,
+          y,
+          w: sizes[i][0],
+          h: sizes[i][1],
+        }));
+        function placeLabel(edge, line) {
+          const length = line.getTotalLength(),
+            width = Math.min(148, Math.max(32, edge.caption.length * 6.4 + 12)),
+            height = 21;
+          for (const fraction of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+            const point = line.getPointAtLength(length * fraction);
+            for (const [x, y] of [
+              [point.x - width / 2, point.y - height - 3],
+              [point.x + 5, point.y - height / 2],
+              [point.x - width - 5, point.y - height / 2],
+              [point.x - width / 2, point.y + 3],
+            ]) {
+              if (x < 0 || y < 0 || x + width > w || y + height > h) continue;
+              if (
+                occupied.some(
+                  (r) =>
+                    x < r.x + r.w + 3 &&
+                    x + width + 3 > r.x &&
+                    y < r.y + r.h + 3 &&
+                    y + height + 3 > r.y,
+                )
+              )
+                continue;
+              const name = edge.detail
+                ? edge.caption
+                : edge.caption +
+                  " → " +
+                  nodeLabel(edge.to, g.nodes.indexOf(edge.to));
+              const b = btn(
+                edge.caption,
+                () => drill(edge.detail || edge.to),
+                "edgelabel",
+              );
+              b.title = name;
+              b.setAttribute("aria-label", "Open " + name);
+              Object.assign(b.style, {
+                left: x + "px",
+                top: y + "px",
+                width: width + "px",
+                height: height + "px",
+              });
+              occupied.push({
+                x,
+                y,
+                w: width,
+                h: height,
+              });
+              board.append(b);
+              return;
+            }
+          }
+        }
+        for (const [i, e] of g.edges.entries()) {
+          if (!e.to) continue;
+          const source = g.nodes.indexOf(e.from),
+            dest = g.nodes.indexOf(e.to);
+          const [x, y] = pts[source],
+            [u, v] = pts[dest],
+            [sw, sh] = sizes[source],
+            [tw, th] = sizes[dest];
+          let d;
+          if (layout?.routes[i])
+            d = "M " + layout.routes[i].map((p) => p.join(" ")).join(" L ");
+          else if (e.from === e.to)
+            d =
+              "M " +
+              (x + sw) +
+              " " +
+              (y + sh * 0.65) +
+              " h 24 V " +
+              (y - 15) +
+              " H " +
+              (x + sw * 0.7) +
+              " V " +
+              (y - 2);
+          else if (v > y + sh + 10) {
+            const mid = (y + sh + v) / 2;
+            d =
+              "M " +
+              (x + sw / 2) +
+              " " +
+              (y + sh) +
+              " V " +
+              mid +
+              " H " +
+              (u + tw / 2) +
+              " V " +
+              (v - 2);
+          } else {
+            const side = Math.max(x + sw, u + tw) + 15 + (i % 4) * 7;
+            d =
+              "M " +
+              (x + sw) +
+              " " +
+              (y + sh * 0.65) +
+              " H " +
+              side +
+              " V " +
+              (v + th * 0.3) +
+              " H " +
+              (u + tw + 2);
+          }
+          const line = svg("path", {
+            d,
+            fill: "none",
+            stroke: "#898989",
+            "stroke-width": 1.6,
+            "marker-end": "url(#arrow)",
+          });
+          line.append(svg("title", {}));
+          line.firstChild.textContent = e.caption;
+          lines.append(line);
+          if (e.detail || e.caption !== "Next") placeLabel(e, line);
+        }
+        g.nodes.forEach((n, i) => {
+          const b = selectButton(
+            n,
+            "graphnode" + (n === g.start ? " start" : ""),
+          );
+          b.style.width = sizes[i][0] + "px";
+          b.style.height = sizes[i][1] + "px";
+          b.style.left = pts[i][0] + "px";
+          b.style.top = pts[i][1] + "px";
+          b.append(
+            el(
+              "span",
+              (n === g.start ? "Start · " : "") +
+                (n.getAttribute("IsFinal")?.toLowerCase() === "true"
+                  ? "Final state"
+                  : readable(n.localName)),
+              "kind",
+            ),
+            el("span", nodeLabel(n, i), "title"),
+          );
+          if (sizes[i][1] >= 92) {
+            const note = Array.from(n.attributes).find((a) =>
+              a.localName.includes("AnnotationText"),
+            )?.value;
+            const entry = property(n, "Entry")?.firstElementChild;
+            if (note || entry)
+              b.append(el("span", note || label(entry), "node-note"));
+          }
+          if (n.getAttribute("IsFinal")?.toLowerCase() === "true")
+            b.classList.add("final-state");
+          board.append(b);
+        });
+        wrap.append(board);
+        return wrap;
+      }
+      function rememberView() {
+        const view = here();
+        if (!view) return;
+        view.scroll = $("main").scrollTop;
+        view.selection = selected;
+      }
+      function visit(view) {
+        ++request;
+        if (here() === view) return;
+        rememberView();
+        frames.push(view);
+        openTabs.set(view.path, view);
+        revealFile(view.path);
+        render();
+      }
+      function entry(path, node, m) {
+        visit({path, node, m, folded: new Set(), scroll: 0});
+      }
+      function back() {
+        ++request;
+        rememberView();
+        frames.pop();
+        openTabs.set(here().path, here());
+        revealFile(here().path);
+        render();
+      }
+      function drill(n) {
+        if (isRef(n)) {
+          const t = resolveRef(n, here().m);
+          if (t) drill(t);
+          else status("Unresolved reference " + ownText(n));
+          return;
+        }
+        if (n.localName === "InvokeWorkflowFile") {
+          openInvoke(n);
+          return;
+        }
+        entry(here().path, n, here().m);
+      }
+      const normalizeLiteral = (v) => {
+        const s = v.trim(),
+          match = s.match(/^\[\s*"([^"]+)"\s*\]$/);
+        return match ? match[1] : s;
+      };
+      function invokePath(n) {
+        const v = normalizeLiteral(propValue(n, "WorkflowFileName"));
+        if (!v || v.startsWith("[") || v.startsWith("{")) return null;
+        const dir = here().path.split("/").slice(0, -1).join("/");
+        return filePath(v) || filePath(dir + "/" + v);
+      }
+      function openInvoke(n) {
+        const path = invokePath(n);
+        if (path) {
+          openWorkflow(path);
+          return;
+        }
+        status(
+          "Cannot resolve the saved workflow path " +
+            (propValue(n, "WorkflowFileName") || "(empty)") +
+            ". Open its project folder for literal paths. For a computed path, select the destination in Project explorer.",
+        );
+      }
+      let buttons = new Map();
+      const activityNodes = new WeakMap();
+      function selectButton(n, cls) {
+        const b = btn("", () => select(n), cls);
+        b.addEventListener("dblclick", () => drill(n));
+        b.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            drill(n);
+          }
+        });
+        b.title = "Select to inspect. Double-click or press Enter to open.";
+        buttons.set(n, b);
+        return b;
+      }
+      function attrs(n) {
+        return Array.from(n.attributes).filter(
+          (a) =>
+            a.namespaceURI !== "http://www.w3.org/2000/xmlns/" &&
+            !design(a) &&
+            a.localName !== "Ignorable",
+        );
+      }
+      function values(n) {
+        const dl = el("dl", null, "props");
+        for (const a of attrs(n)) {
+          dl.append(el("dt", a.name), el("dd", a.value));
+        }
+        if (ownText(n)) dl.append(el("dt", "Value"), el("dd", ownText(n)));
+        return dl;
+      }
+      function tree(n) {
+        const d = el("details"),
+          s = el(
+            "summary",
+            n.localName.includes(".")
+              ? propLabel(n)
+              : label(n) +
+                  (label(n) !== n.localName ? " · " + n.localName : ""),
+          );
+        d.append(s);
+        d.addEventListener("toggle", () => {
+          if (!d.open || d.childElementCount > 1) return;
+          d.append(values(n));
+          if (isRef(n))
+            d.append(btn("Follow reference", () => drill(n), "link"));
+          else if (
+            nodeType(n) ||
+            diagram(n) ||
+            n.localName === "InvokeWorkflowFile"
+          )
+            d.append(btn("Open " + label(n), () => drill(n), "link"));
+          for (const c of visible(n)) d.append(tree(c));
+        });
+        return d;
+      }
+      function edgeList(g, n, parent) {
+        const edges = g.edges.filter((e) => !n || e.from === n);
+        if (!edges.length) return;
+        const nm = (t) => nodeLabel(t, g.nodes.indexOf(t));
+        parent.append(el("h3", g.state ? "Transitions" : "Connections"));
+        for (const e of edges) {
+          const row = el("div", null, "edge");
+          if (!n)
+            row.append(
+              btn(nm(e.from), () => drill(e.from), "link"),
+              el("span", "·"),
+            );
+          row.append(
+            e.detail
+              ? btn(e.caption, () => drill(e.detail), "link")
+              : el("span", e.caption),
+            el("span", "→"),
+          );
+          row.append(
+            e.to
+              ? btn(nm(e.to), () => drill(e.to), "link")
+              : el("span", "Unresolved destination " + e.missing),
+          );
+          parent.append(row);
+          if (e.detail && propValue(e.detail, "Condition"))
+            parent.append(el("pre", propValue(e.detail, "Condition")));
+        }
+      }
+      function containingGraph(n) {
+        for (let p = n.parentElement; p; p = p.parentElement)
+          if (diagram(p)) return p;
+        return null;
+      }
+      function variableDefault(declaration) {
+        if (declaration.hasAttribute("Default")) return declaration.getAttribute("Default");
+        const value = property(declaration, "Default");
+        if (!value) return "—";
+        const expression = value.firstElementChild;
+        if (!expression) return ownText(value);
+        return expression.getAttribute("ExpressionText") ?? expression.getAttribute("Value") ??
+          (expression.textContent.trim() || expression.tagName);
+      }
+      const argumentDirections = new Map([
+        ["InArgument", "Input"], ["OutArgument", "Output"], ["InOutArgument", "Input / output"],
+      ]);
+      function savedArgumentValue(n) {
+        if (!n) return "—";
+        for (const attr of ["ExpressionText", "Value"]) {
+          if (n.hasAttribute(attr)) return n.getAttribute(attr);
+        }
+        const text = ownText(n);
+        if (text) return text;
+        const children = visible(n);
+        if (children.length === 1) return savedArgumentValue(children[0]);
+        if (children.length || attrs(n).some(a => !["TypeArguments", "Key"].includes(a.localName))) return tree(n);
+        if (n.namespaceURI === X && n.localName === "Null") return "{x:Null}";
+        return argumentDirections.has(n.localName) ? "Unassigned" : n.localName;
+      }
+      function dataTable(caption, columns, rows) {
+        const table = el("table", null, "variable-table");
+        table.setAttribute("aria-label", caption);
+        const head = table.createTHead().insertRow();
+        for (const title of columns) {
+          const column = el("th", title);
+          column.scope = "col";
+          head.append(column);
+        }
+        const body = table.createTBody();
+        for (const values of rows) {
+          const row = body.insertRow();
+          for (const value of values) row.insertCell().append(value);
+        }
+        return table;
+      }
+      function workflowArguments(root) {
+        const members = elements(root).find(c => c.namespaceURI === X && c.localName === "Members");
+        const className = xattr(root, "Class")?.split(".").pop();
+        const rows = [];
+        for (const member of members ? elements(members) : []) {
+          if (member.namespaceURI !== X || member.localName !== "Property") continue;
+          const type = member.getAttribute("Type") || "";
+          const match = type.trim().match(/^(?:[\w.-]+:)?(InOutArgument|InArgument|OutArgument)(?:\((.*)\))?$/s);
+          if (!match) continue;
+          const name = member.getAttribute("Name") || "—";
+          const propertyName = className + "." + name;
+          const attribute = Array.from(root.attributes).find(a => a.localName === propertyName);
+          const defaultNode = elements(root).find(c => c.localName === propertyName) || property(member, "Default");
+          const value = attribute?.value ?? member.getAttribute("Default") ?? savedArgumentValue(defaultNode);
+          rows.push([name, argumentDirections.get(match[1]), match[2] || "—", value]);
+        }
+        return rows;
+      }
+      function showInvokeArguments(n) {
+        const wrapper = property(n, "Arguments");
+        const rows = [];
+        function readBinding(child) {
+          const name = xattr(child, "Key");
+          if (name !== null) {
+            rows.push([name, argumentDirections.get(child.localName) || "Unspecified",
+              xattr(child, "TypeArguments") || "—", savedArgumentValue(child)]);
+          } else if (child.localName === "Dictionary") {
+            visible(child).forEach(readBinding);
+          }
+        }
+        if (wrapper) visible(wrapper).forEach(readBinding);
+        const host = $("mapping-values");
+        host.replaceChildren();
+        if (rows.length) host.append(dataTable("Caller argument bindings",
+          ["Argument", "Direction", "Type", "Caller value or destination"], rows));
+        const dictionary = propValue(n, "ArgumentsVariable") || n.getAttribute("Arguments");
+        if (dictionary && !/^\{[\w.-]+:Null\}$/.test(dictionary)) dataRow(host, "Arguments dictionary", dictionary);
+        if (wrapper && !rows.length && visible(wrapper).some(c => c.localName !== "Dictionary")) {
+          host.append(tree(wrapper));
+        }
+        if (!host.childElementCount) host.append(el("p", "No argument mappings are saved on this invocation.", "muted"));
+        $("mapping-target").textContent = propValue(n, "WorkflowFileName") || label(n);
+        $("mapping-dialog").showModal();
+      }
+      function mappingButton(n) {
+        return btn("View arguments", () => showInvokeArguments(n), "open-target mapping-button");
+      }
+      function renderDataPanel() {
+        const body = $("variables-body");
+        if (body.hidden) return;
+        const frame = here();
+        if ($("arguments-tab").getAttribute("aria-selected") === "true") {
+          const rows = frame ? workflowArguments(frame.m.root) : [];
+          body.replaceChildren(rows.length ? dataTable("Workflow arguments", ["Name", "Direction", "Type", "Default"], rows) :
+            el("p", frame ? "This workflow has no declared arguments." : "Open a workflow to view its arguments.", "muted"));
+          return;
+        }
+        let rows = frame?.m.variables || [];
+        const scoped = $("variable-filter").value === "scope";
+        if (frame && scoped) {
+          const scopes = new Map();
+          let scope = selected === frame.m.root ? frame.m.body : selected;
+          while (scope) {
+            scopes.set(scope, scopes.size);
+            // Linked states and flow nodes can be serialized inside another node.
+            scope = nodeType(scope) ? containingGraph(scope) : scope.parentElement;
+          }
+          rows = rows.filter(row => scopes.has(row.owner))
+            .sort((a, b) => scopes.get(a.owner) - scopes.get(b.owner));
+          const names = new Set();
+          rows = rows.filter(({declaration}) => {
+            const name = declaration.getAttribute("Name");
+            if (name && names.has(name)) return false;
+            names.add(name);
+            return true;
+          });
+        }
+        if (!rows.length) {
+          const message = !frame ? "Open a workflow to view its variables." :
+            scoped ? "No variables in scope for this activity." : "This workflow has no declared variables.";
+          body.replaceChildren(el("p", message, "muted"));
+          return;
+        }
+        const values = rows.map(({declaration, owner}) => {
+          const type = xattr(declaration, "TypeArguments") || declaration.getAttribute("Type");
+          return [label(declaration), type || "—", label(owner), variableDefault(declaration)];
+        });
+        body.replaceChildren(dataTable("Workflow variable declarations", ["Name", "Type", "Scope", "Default"], values));
+      }
+      function select(n) {
+        if (selected) buttons.get(selected)?.classList.remove("selected");
+        selected = n;
+        renderDataPanel();
+        buttons.get(n)?.classList.add("selected");
+        const panel = $("panel");
+        panel.replaceChildren(
+          el("div", n.localName, "kind"),
+          el("h2", label(n), "paneltitle"),
+        );
+        const actions = el("div", null, "inspector-actions");
+        if (n.localName === "InvokeWorkflowFile")
+          actions.append(mappingButton(n), btn("Open invoked workflow", () => openInvoke(n)));
+        else if (n !== here().node)
+          actions.append(
+            btn(
+              "Open " + (n.localName === "State" ? "state" : "activity"),
+              () => drill(n),
+            ),
+          );
+        panel.append(actions, values(n));
+        if (nodeType(n) && containingGraph(n)) {
+          const owner = containingGraph(n);
+          const g =
+            graph && here().node === owner ? graph : graphData(owner, here().m);
+          edgeList(g, n, panel);
+        }
+        const children = visible(n);
+        if (children.length) {
+          panel.append(el("h3", "Saved contents"));
+          for (const c of children) panel.append(tree(c));
+        }
+        panel.scrollTop = 0;
+      }
+      function activityTone(n) {
+        const type = n.localName;
+        if (/TryCatch|Catch|Throw/.test(type)) return "handling";
+        if (/ForEach|While|Repeat/.test(type)) return "loop";
+        if (/^If$|Switch|Decision|Transition/.test(type)) return "branch";
+        if (/InvokeWorkflow/.test(type)) return "invoke";
+        return "step";
+      }
+      function dataRow(host, name, value) {
+        if (value === "") return;
+        const row = el("div", null, "data-row");
+        row.append(el("span", name, "data-label"), el("code", value));
+        host.append(row);
+      }
+      function section(host, title) {
+        const group = el("section", null, "group");
+        group.dataset.role = title;
+        group.append(el("h3", title));
+        host.append(group);
+        return group;
+      }
+      function referenceLink(n) {
+        const resolved = resolveRef(n, here().m);
+        return btn(
+          resolved ? label(resolved) : "Unresolved reference · " + ownText(n),
+          () => drill(n),
+          "destination",
+        );
+      }
+      function scalar(c) {
+        const kids = visible(c);
+        if (!kids.length) return ownText(c);
+        if (
+          kids.length === 1 &&
+          /^(InArgument|OutArgument|InOutArgument|Literal|String|Boolean|Int32)$/.test(
+            kids[0].localName,
+          ) &&
+          !visible(kids[0]).length &&
+          !xattr(kids[0], "Key")
+        ) {
+          return ownText(kids[0]) || kids[0].getAttribute("Value");
+        }
+        return null;
+      }
+      function delegateArgument(n) {
+        const handler = visible(n).find((c) =>
+          ["ActivityAction", "ActivityFunc"].includes(c.localName),
+        );
+        const param =
+          handler && property(handler, "Argument")?.firstElementChild;
+        return param?.getAttribute("Name") || "";
+      }
+      function renderProperty(owner, c, host) {
+        const name = c.localName.split(".").pop();
+        if (
+          (nodeType(owner) || owner.localName === "Transition") &&
+          ["Next", "True", "False", "To", "Default"].includes(name)
+        ) {
+          const dest = target(owner, name, here().m);
+          if (dest) {
+            section(host, name).append(
+              btn(label(dest), () => drill(dest), "destination"),
+            );
+            return;
+          }
+        }
+        if (name === "Variables" || name === "Arguments") {
+          const d = el("details", null, "metadata");
+          d.append(el("summary", name + " (" + visible(c).length + ")"));
+          for (const item of visible(c)) renderChild(item, d);
+          host.append(d);
+          return;
+        }
+        const value = scalar(c);
+        if (value) {
+          dataRow(host, propLabel(c), value);
+          return;
+        }
+        const group = section(host, propLabel(c));
+        for (const child of visible(c)) renderChild(child, group);
+        if (ownText(c)) dataRow(group, "Value", ownText(c));
+      }
+      function renderChild(n, host) {
+        if (isRef(n)) {
+          host.append(referenceLink(n));
+          return;
+        }
+        if (
+          n.namespaceURI === WF &&
+          ["ActivityAction", "ActivityFunc"].includes(n.localName)
+        ) {
+          for (const c of visible(n)) {
+            if (/\.Argument\d*$/.test(c.localName)) {
+              for (const a of visible(c))
+                dataRow(
+                  host,
+                  "Parameter",
+                  [label(a), xattr(a, "TypeArguments")]
+                    .filter(Boolean)
+                    .join(" · "),
+                );
+            } else if (c.localName.includes(".")) renderProperty(n, c, host);
+            else renderChild(c, host);
+          }
+          return;
+        }
+        const block = el("article", null, "block " + activityTone(n));
+        activityNodes.set(block, n);
+        block.dataset.activity = n.localName;
+        const head = el("div", null, "block-head");
+        const b = selectButton(n, "activity");
+        const title =
+          n.localName === "Catch"
+            ? "Catch " + (xattr(n, "TypeArguments") || "")
+            : label(n);
+        const glyphs = {
+          Sequence: "≡",
+          Assign: "←",
+          If: "⑂",
+          State: "◉",
+          Transition: "→",
+          TryCatch: "!",
+          Catch: "!",
+          InvokeWorkflowFile: "↗",
+        };
+        const glyph = el(
+          "span",
+          glyphs[n.localName] || (activityTone(n) === "loop" ? "↻" : "∙"),
+          "activity-icon",
+        );
+        glyph.setAttribute("aria-hidden", "true");
+        b.append(
+          glyph,
+          el("span", title, "title"),
+          el("span", readable(n.localName), "kind"),
+        );
+        const body = el("div", null, "block-body");
+        const toggle = btn(
+          "",
+          () => {
+            const expand = body.hidden;
+            setExpanded(block, expand);
+            if (expand) here().folded.delete(n);
+            else here().folded.add(n);
+          },
+          "disclosure",
+        );
+        toggle.title = "Expand or collapse " + title;
+        toggle.setAttribute("aria-label", toggle.title);
+        head.append(toggle, b);
+        if (n.localName === "InvokeWorkflowFile")
+          head.append(
+            mappingButton(n),
+            btn("Open workflow ↗", () => openInvoke(n), "open-target"),
+          );
+        block.append(head, body);
+        host.append(block);
+        if (diagram(n)) {
+          body.append(btn("Open diagram", () => drill(n), "destination"));
+        } else renderContents(n, body);
+        if (!body.childElementCount) toggle.hidden = true;
+        setExpanded(block, !here().folded.has(n));
+      }
+      function setExpanded(block, expanded) {
+        const body = block.lastElementChild;
+        const toggle = block.firstElementChild.querySelector(".disclosure");
+        body.hidden = !expanded;
+        toggle.textContent = expanded ? "▾" : "▸";
+        toggle.setAttribute("aria-expanded", String(expanded));
+      }
+      function renderContents(n, host) {
+        const type = n.localName;
+        const hidden = [];
+        const children = visible(n);
+        if (n.localName === "InvokeWorkflowFile" && n === here().node)
+          host.append(
+            mappingButton(n),
+            btn("Open invoked workflow", () => openInvoke(n), "destination"),
+          );
+        const iterand = /^ForEach/.test(type)
+          ? ["Values", "DataTable", "Items", "Collection"].find((p) =>
+              propValue(n, p),
+            )
+          : null;
+        if (iterand) {
+          const param =
+            property(n, "Body") && delegateArgument(property(n, "Body"));
+          dataRow(
+            host,
+            "For each",
+            (param ? param + " in " : "") + propValue(n, iterand),
+          );
+        }
+        for (const a of attrs(n)) {
+          if (a.localName === "DisplayName" || a.localName === iterand)
+            continue;
+          if (
+            a.localName.includes("Annotation") ||
+            /^\{[^}]*:Null\}$/.test(a.value) ||
+            (a.namespaceURI === X &&
+              ["Name", "TypeArguments"].includes(a.localName))
+          ) {
+            hidden.push(a);
+            continue;
+          }
+          if (
+            (nodeType(n) || type === "Transition") &&
+            ["To", "Next", "True", "False", "Default"].includes(a.localName)
+          ) {
+            const dest = target(n, a.localName, here().m);
+            if (dest) {
+              section(host, a.localName).append(
+                btn(label(dest), () => drill(dest), "destination"),
+              );
+              continue;
+            }
+          }
+          dataRow(host, readable(a.localName), a.value);
+        }
+        if (ownText(n)) dataRow(host, "Value", ownText(n));
+        for (const c of children) {
+          if (
+            type === "FlowSwitch" &&
+            c.hasAttributeNS(X, "Key") &&
+            !c.localName.includes(".")
+          ) {
+            const dest = resolveRef(c, here().m);
+            const group = section(host, "Case " + xattr(c, "Key"));
+            if (dest)
+              group.append(btn(label(dest), () => drill(dest), "destination"));
+            else group.append(referenceLink(c));
+          } else if (c.localName.includes(".")) renderProperty(n, c, host);
+          else renderChild(c, host);
+        }
+        if (hidden.length) {
+          const d = el("details", null, "metadata");
+          d.append(
+            el(
+              "summary",
+              hidden.some((a) => a.localName.includes("Annotation"))
+                ? "Notes and properties"
+                : "More properties",
+            ),
+          );
+          for (const a of hidden)
+            dataRow(
+              d,
+              a.localName.includes("Annotation") ? "Annotation" : a.name,
+              a.value,
+            );
+          host.append(d);
+        }
+      }
+      function foldAll(expand) {
+        for (const block of $("content").querySelectorAll(".block")) {
+          if (block.firstElementChild.querySelector(".disclosure").hidden)
+            continue;
+          setExpanded(block, expand);
+        }
+        for (const [n, b] of buttons) {
+          if (!b.closest(".block")) continue;
+          if (expand) here().folded.delete(n);
+          else here().folded.add(n);
+        }
+      }
+      function displayBody(n, container) {
+        const controls = el("div", null, "canvas-tools");
+        container.append(controls);
+        if (n !== here().m.body) {
+          controls.append(btn("Workflow root", () => entry(here().path, here().m.body, here().m)));
+        }
+        if (diagram(n)) {
+          graph = graphData(n, here().m);
+          for (const [mode, name] of [
+            ["diagram", "Diagram"],
+            ["outline", graph.state ? "State workflows" : "Node workflows"],
+          ]) {
+            const b = btn(
+              name,
+              () => {
+                here().mode = mode;
+                render();
+              },
+              "mode",
+            );
+            b.setAttribute(
+              "aria-pressed",
+              String((here().mode || "diagram") === mode),
+            );
+            controls.append(b);
+          }
+          if (here().mode !== "outline") {
+            const wrap = drawGraph(graph);
+            container.append(wrap);
+            const board = wrap.firstElementChild;
+            const zoom = el("select", null, "diagram-zoom");
+            zoom.setAttribute("aria-label", "Diagram zoom");
+            for (const [value, text] of [
+              ["fit", "Fit diagram"],
+              ["0.75", "75%"],
+              ["1", "100%"],
+              ["1.25", "125%"],
+              ["1.5", "150%"],
+            ])
+              zoom.append(new Option(text, value));
+            zoom.value = here().zoom || "fit";
+            const applyZoom = () => {
+              const room = Math.max(
+                280,
+                $("main").getBoundingClientRect().bottom - wrap.getBoundingClientRect().top - 28,
+              );
+              const scale = Math.min(
+                1,
+                (wrap.clientWidth - 4) / parseFloat(board.style.width),
+                room / parseFloat(board.style.height),
+              );
+              board.style.zoom =
+                zoom.value === "fit"
+                  ? Math.max(0.24, scale)
+                  : Number(zoom.value);
+            };
+            zoom.onchange = () => {
+              here().zoom = zoom.value;
+              applyZoom();
+            };
+            controls.append(zoom);
+            applyZoom();
+            graphResize = new ResizeObserver(applyZoom);
+            graphResize.observe($("main"));
+            edgeList(graph, null, container);
+            if (!graph.nodes.length)
+              container.append(el("p", "No diagram nodes found."));
+            return;
+          }
+        }
+        controls.append(
+          btn("Expand all", () => foldAll(true)),
+          btn("Collapse all", () => foldAll(false)),
+        );
+        const stack = el("div", null, "stack");
+        container.append(stack);
+        if (diagram(n)) {
+          for (const item of graph.nodes) renderChild(item, stack);
+        } else renderContents(n, stack);
+        const activities = Array.from(stack.querySelectorAll("article.block"));
+        if (activities.length > 1) {
+          const jump = el("select", null, "jump");
+          jump.setAttribute("aria-label", "Jump to activity");
+          jump.append(new Option("Jump to activity…", ""));
+          for (const [i, block] of activities.entries()) {
+            const title =
+              block.firstElementChild.querySelector(".title").textContent;
+            jump.append(new Option(title, String(i)));
+          }
+          jump.onchange = () => {
+            if (!jump.value) return;
+            const block = activities[Number(jump.value)];
+            for (
+              let parent = block;
+              parent && parent !== stack;
+              parent = parent.parentElement
+            ) {
+              if (parent.matches("details")) parent.open = true;
+              if (parent.matches(".block")) {
+                setExpanded(parent, true);
+                here().folded.delete(activityNodes.get(parent));
+              }
+            }
+            const button = block.firstElementChild.querySelector(".activity");
+            button.click();
+            block.scrollIntoView({ block: "start" });
+            button.focus({ preventScroll: true });
+            jump.value = "";
+          };
+          controls.prepend(jump);
+        }
+        if (n === here().m.body && n !== here().m.root) {
+          const members = elements(here().m.root).find(
+            (c) => c.namespaceURI === X && c.localName === "Members",
+          );
+          if (members) {
+            const d = el("details", null, "metadata");
+            d.append(el("summary", "Workflow arguments"));
+            for (const c of visible(members)) renderChild(c, d);
+            stack.append(d);
+          }
+        }
+      }
+      let graphResize;
+      function closeTab(path) {
+        ++request;
+        scheduleNavigationSave();
+        const active = here().path === path;
+        openTabs.delete(path);
+        frames = frames
+          .filter(view => view.path !== path)
+          .filter((view, i, history) => i === 0 || view !== history[i - 1]);
+        if (!active) {
+          renderTabs();
+          return;
+        }
+        const nextPath = here()?.path || Array.from(openTabs.keys()).at(-1);
+        if (nextPath) {
+          const view = openTabs.get(nextPath);
+          if (here() !== view) frames.push(view);
+          revealFile(nextPath);
+          render();
+        } else {
+          graphResize?.disconnect();
+          graph = selected = null;
+          buttons.clear();
+          status();
+          $("nav").hidden = true;
+          $("nav").replaceChildren();
+          $("content").replaceChildren(el("p", "Select a workflow in Project explorer."));
+          $("content").removeAttribute("role");
+          $("content").removeAttribute("aria-labelledby");
+          $("panel").replaceChildren(el("p", "Select an activity to inspect its properties.", "muted"));
+          renderDataPanel();
+          listFiles();
+          $("explorer").querySelector(".file-row")?.focus();
+        }
+      }
+      function renderTabs(savedScroll) {
+        const nav = $("nav");
+        nav.hidden = false;
+        const previous = btn("← Back", back);
+        previous.disabled = frames.length < 2;
+        const strip = el("div", null, "workflow-tabs");
+        strip.setAttribute("role", "tablist");
+        strip.setAttribute("aria-label", "Open workflows");
+        nav.replaceChildren(previous, strip);
+        const paths = Array.from(openTabs.keys());
+        const names = paths.map(path => path.split("/").pop());
+        let draggedIndex = -1;
+        let marker;
+        function clearMarker() {
+          marker?.classList.remove("drop-before", "drop-after");
+          marker = null;
+        }
+        function dropSlot(clientX) {
+          const index = Array.from(strip.children).findIndex(item => {
+            const bounds = item.getBoundingClientRect();
+            return clientX < bounds.left + bounds.width / 2;
+          });
+          return index < 0 ? paths.length : index;
+        }
+        strip.ondragenter = strip.ondragover = event => {
+          if (draggedIndex < 0) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          const slot = dropSlot(event.clientX);
+          clearMarker();
+          marker = strip.children[Math.min(slot, paths.length - 1)];
+          marker.classList.add(slot === paths.length ? "drop-after" : "drop-before");
+        };
+        strip.ondragleave = event => {
+          if (!strip.contains(event.relatedTarget)) clearMarker();
+        };
+        strip.ondrop = event => {
+          if (draggedIndex < 0) return;
+          event.preventDefault();
+          const slot = dropSlot(event.clientX);
+          clearMarker();
+          if (slot === draggedIndex || slot === draggedIndex + 1) return;
+          const reordered = Array.from(openTabs);
+          const [entry] = reordered.splice(draggedIndex, 1);
+          reordered.splice(slot > draggedIndex ? slot - 1 : slot, 0, entry);
+          openTabs = new Map(reordered);
+          renderTabs(strip.scrollLeft);
+        };
+        paths.forEach((path, i) => {
+          const active = path === here().path;
+          const item = el("div", null, active ? "workflow-tab active" : "workflow-tab");
+          const name = names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : path;
+          const tab = btn(name, () => {
+            visit(openTabs.get(path));
+            $("nav").querySelector('[aria-selected="true"]').focus({preventScroll: true});
+          });
+          tab.title = path;
+          tab.draggable = true;
+          tab.ondragstart = event => {
+            draggedIndex = i;
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("application/x-workflow-tab", String(i));
+            item.classList.add("dragging");
+          };
+          tab.ondragend = () => {
+            draggedIndex = -1;
+            item.classList.remove("dragging");
+            clearMarker();
+          };
+          tab.setAttribute("role", "tab");
+          tab.id = "workflow-tab-" + i;
+          tab.setAttribute("aria-selected", String(active));
+          tab.setAttribute("aria-controls", "content");
+          tab.tabIndex = active ? 0 : -1;
+          tab.onkeydown = event => {
+            const keys = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: paths.length - 1};
+            if (!(event.key in keys)) return;
+            event.preventDefault();
+            const target = (keys[event.key] + paths.length) % paths.length;
+            strip.querySelectorAll('[role="tab"]')[target].click();
+          };
+          const close = btn("×", () => closeTab(path), "close-tab");
+          close.title = "Close " + path;
+          close.setAttribute("aria-label", close.title);
+          item.append(tab, close);
+          strip.append(item);
+        });
+        const current = strip.querySelector(".active");
+        if (current) {
+          $("content").setAttribute("role", "tabpanel");
+          $("content").setAttribute("aria-labelledby", current.querySelector('[role="tab"]').id);
+          const offset = current.getBoundingClientRect().right - strip.getBoundingClientRect().right;
+          if (savedScroll !== undefined) strip.scrollLeft = savedScroll;
+          else if (offset > 0) strip.scrollLeft += offset;
+        }
+      }
+      function render() {
+        graphResize?.disconnect();
+        const f = here();
+        if (!f) return;
+        status();
+        graph = null;
+        buttons = new Map();
+        selected = null;
+        renderTabs();
+        const content = $("content");
+        content.replaceChildren();
+        const heading = el("div", null, "heading");
+        heading.append(
+          el("div", f.node.localName, "kind"),
+          el("h1", label(f.node)),
+        );
+        content.append(heading);
+        displayBody(f.node, content);
+        select(f.selection || f.node);
+        const panel = $("panel");
+        if (f.node !== f.m.root)
+          panel.append(
+            btn("Workflow arguments and metadata", () => selectRoot(f), "link"),
+          );
+        $("main").scrollTop = f.scroll || 0;
+        listFiles();
+        scheduleNavigationSave();
+      }
+      function selectRoot(f) {
+        select(f.m.root);
+        const p = $("panel");
+        for (const c of elements(f.m.root).filter(setup)) p.append(tree(c));
+      }
+      let projectName = "Project";
+      let explorerRoot;
+      let closedFolders = new Set();
+      function indexFolders() {
+        explorerRoot = { folders: new Map(), files: [] };
+        for (const { path } of project.values()) {
+          let folder = explorerRoot;
+          const parts = path.split("/");
+          const name = parts.pop();
+          for (const part of parts) {
+            if (!folder.folders.has(part))
+              folder.folders.set(part, { folders: new Map(), files: [] });
+            folder = folder.folders.get(part);
+          }
+          folder.files.push({ path, name });
+        }
+      }
+      function revealFile(path) {
+        const parts = path.split("/");
+        parts.pop();
+        closedFolders.delete("");
+        while (parts.length) {
+          closedFolders.delete(parts.join("/"));
+          parts.pop();
+        }
+      }
+      function listFiles() {
+        const ex = $("explorer");
+        ex.replaceChildren();
+        const term = $("filter").value.trim().toLowerCase();
+        function folderRow(folder, name, path) {
+          const rows = el("div", null, "file-children");
+          for (const [sub, child] of folder.folders) {
+            const item = folderRow(child, sub, path ? path + "/" + sub : sub);
+            if (item) rows.append(item);
+          }
+          for (const file of folder.files) {
+            if (!file.path.toLowerCase().includes(term)) continue;
+            const b = btn("", () => openWorkflow(file.path), "file-row");
+            b.append(
+              el("i", null, "file-icon"),
+              el("span", file.name, "file-name"),
+            );
+            b.title = file.path;
+            if (here()?.path === file.path)
+              b.setAttribute("aria-current", "page");
+            if (file.path === activeMain)
+              b.append(el("small", "Main", "main-file"));
+            rows.append(b);
+          }
+          if (!rows.childElementCount) return null;
+          const item = el("div", null, "folder");
+          const b = btn(
+            "",
+            () => {
+              const expanded = rows.hidden;
+              rows.hidden = !expanded;
+              b.setAttribute("aria-expanded", String(expanded));
+              if (!term) {
+                if (expanded) closedFolders.delete(path);
+                else closedFolders.add(path);
+              }
+            },
+            "folder-row",
+          );
+          rows.hidden = !term && closedFolders.has(path);
+          b.setAttribute("aria-expanded", String(!rows.hidden));
+          b.append(
+            el("span", null, "caret"),
+            el("i", null, "folder-icon"),
+            el("span", name, "file-name"),
+          );
+          item.append(b, rows);
+          return item;
+        }
+        const tree = explorerRoot && folderRow(explorerRoot, projectName, "");
+        ex.append(tree || el("p", "No matching workflows", "muted"));
+      }
+      async function openWorkflow(path) {
+        const token = ++request;
+        try {
+          if (openTabs.has(path)) {
+            visit(openTabs.get(path));
+            return;
+          }
+          let m = models.get(path);
+          if (!m) {
+            const item = project.get(key(path));
+            const source = await readFile(item.file);
+            if (token !== request) return;
+            m = parse(source);
+            models.set(path, m);
+          }
+          entry(path, m.body, m);
+        } catch (e) {
+          if (token === request) status(path + " — " + e.message);
+        }
+      }
+      // Keep the project bytes in IndexedDB. Navigation and layout are small enough
+      // for synchronous writes when a local-file tab is closed or reloaded.
+      const storagePrefix = "workflow-reader.v1:" + location.pathname;
+      let databasePromise;
+      let snapshotId = null;
+      let saveTimer;
+      let sessionDirty = false;
+      function readPreference(key) {
+        try { return JSON.parse(localStorage.getItem(storagePrefix + ":" + key)); }
+        catch { return null; }
+      }
+      function writePreference(key, value) {
+        try {
+          localStorage.setItem(storagePrefix + ":" + key, JSON.stringify(value));
+        } catch {
+          status("Browser storage is unavailable or full. Changes to the reader layout or session could not be saved.");
+        }
+      }
+      function sessionDatabase() {
+        if (!databasePromise) {
+          databasePromise = new Promise((resolve, reject) => {
+            const opening = indexedDB.open(storagePrefix, 1);
+            opening.onupgradeneeded = () => opening.result.createObjectStore("session");
+            opening.onsuccess = () => resolve(opening.result);
+            opening.onerror = () => reject(opening.error);
+          }).catch(error => { databasePromise = null; throw error; });
+        }
+        return databasePromise;
+      }
+      async function projectRecord(mode, operation) {
+        const db = await sessionDatabase();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction("session", mode);
+          const result = operation(tx.objectStore("session"));
+          tx.oncomplete = () => resolve(result?.result);
+          tx.onabort = () => reject(tx.error || new Error("Storage transaction was interrupted."));
+        });
+      }
+      const recentKey = "recent-projects";
+      const projectKey = id => "project:" + id;
+      const navigationKey = id => "navigation:" + id;
+      const emptyCatalog = () => ({active: null, items: []});
+      async function editCatalog(edit) {
+        await projectRecord("readwrite", store => {
+          const reading = store.get(recentKey);
+          reading.onsuccess = () => {
+            const catalog = reading.result || emptyCatalog();
+            edit(catalog, store);
+            store.put(catalog, recentKey);
+          };
+        });
+      }
+      async function contentDigest(bytes) {
+        const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+        return Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
+      }
+      async function fingerprint(snapshot) {
+        const entries = [];
+        for (const {path, file} of snapshot.files) {
+          entries.push([path, await contentDigest(await file.arrayBuffer())]);
+        }
+        entries.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+        return contentDigest(new TextEncoder().encode(JSON.stringify([snapshot.name, snapshot.main, entries])));
+      }
+      function catalogItem(snapshot, signature) {
+        const paths = snapshot.files.map(item => item.path);
+        const name = snapshot.name === "Workflow files" ? paths[0] + (paths.length > 1 ? " and " + (paths.length - 1) + " more" : "") : snapshot.name;
+        return {id: snapshot.id, name, folder: snapshot.name, manifestId: snapshot.manifestId,
+          signature, count: paths.length, lastOpened: Date.now()};
+      }
+      function markRecent(catalog, item) {
+        item.lastOpened = Date.now();
+        catalog.items = [item, ...catalog.items.filter(other => other.id !== item.id)];
+        catalog.active = item.id;
+      }
+      let migration;
+      function ensureCatalog() {
+        if (!migration) migration = (async () => {
+          const legacy = await projectRecord("readonly", store => store.get("project"));
+          if (!legacy) return;
+          const item = catalogItem(legacy, await fingerprint(legacy));
+          const nav = readPreference("navigation");
+          if (nav?.id === legacy.id && !readPreference(navigationKey(legacy.id))) writePreference(navigationKey(legacy.id), nav);
+          await editCatalog((catalog, store) => {
+            if (!catalog.items.some(other => other.id === legacy.id)) {
+              store.put(legacy, projectKey(legacy.id));
+              markRecent(catalog, item);
+            }
+            store.delete("project");
+          });
+        })().catch(error => { migration = null; throw error; });
+        return migration;
+      }
+      function nodeIndex(model) {
+        if (!model.nodeIndex) {
+          const nodes = Array.from(model.root.ownerDocument.getElementsByTagName("*"));
+          model.nodeIndex = {nodes, ids: new Map(nodes.map((node, i) => [node, i]))};
+        }
+        return model.nodeIndex;
+      }
+      function saveNavigation() {
+        clearTimeout(saveTimer);
+        if (!snapshotId || !sessionDirty) return;
+        sessionDirty = false;
+        // Another reader window may have replaced or forgotten this project.
+        if (readPreference(navigationKey(snapshotId))?.id !== snapshotId) return;
+        rememberView();
+        const views = Array.from(new Set([...frames, ...openTabs.values()]));
+        const index = new Map(views.map((view, i) => [view, i]));
+        writePreference(navigationKey(snapshotId), {
+          id: snapshotId,
+          views: views.map(view => {
+            const {ids} = nodeIndex(view.m);
+            return {
+              path: view.path, node: ids.get(view.node), selection: ids.get(view.selection),
+              folded: Array.from(view.folded, n => ids.get(n)), scroll: view.scroll,
+              mode: view.mode, zoom: view.zoom
+            };
+          }),
+          history: frames.map(view => index.get(view)),
+          tabs: Array.from(openTabs.values(), view => index.get(view)),
+          folders: Array.from(closedFolders), filter: $("filter").value, layout: captureLayout()
+        });
+      }
+      function scheduleNavigationSave() {
+        if (!snapshotId) return;
+        sessionDirty = true;
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveNavigation, 180);
+      }
+      function installProject(index, name, main) {
+        project = index;
+        projectName = name;
+        closedFolders = new Set();
+        indexFolders();
+        models = new Map();
+        openTabs.clear();
+        frames = [];
+        graphResize?.disconnect();
+        graph = null;
+        selected = null;
+        activeMain = filePath(main) || "";
+        $("filter").disabled = false;
+        $("filter").value = "";
+        $("nav").hidden = true;
+        $("content").replaceChildren(el("p", "Select a workflow in Project explorer."));
+        $("panel").replaceChildren(el("p", "Select an activity to inspect its properties.", "muted"));
+        renderDataPanel();
+        listFiles();
+      }
+      async function restoreProject(requestedId) {
+        const gen = ++generation;
+        ++request;
+        try {
+          await ensureCatalog();
+          const catalog = await projectRecord("readonly", store => store.get(recentKey));
+          const id = requestedId || catalog?.active;
+          if (!id || gen !== generation) return;
+          const snapshot = await projectRecord("readonly", store => store.get(projectKey(id)));
+          if (gen !== generation) return;
+          if (!snapshot) throw new Error("Missing saved project");
+          await restoreSnapshot(snapshot, gen, Boolean(requestedId));
+        } catch {
+          if (gen === generation) status("Could not restore the saved project. Open its folder to refresh the local copy.");
+        }
+      }
+      async function restoreSnapshot(snapshot, gen, touchRecent) {
+          const index = new Map(snapshot.files.map(item => [key(item.path), item]));
+          saveNavigation();
+          const saved = readPreference(navigationKey(snapshot.id));
+          const navigation = saved?.id === snapshot.id && Array.isArray(saved.tabs) ? saved : null;
+          const restoredModels = new Map();
+          for (const path of new Set(navigation?.views.map(view => view.path))) {
+            if (gen !== generation) return;
+            const item = index.get(key(path));
+            if (item) restoredModels.set(path, parse(await readFile(item.file)));
+          }
+          if (gen !== generation) return;
+          if (touchRecent) {
+            await editCatalog(catalog => {
+              const item = catalog.items.find(entry => entry.id === snapshot.id);
+              if (gen === generation && item) markRecent(catalog, item);
+            });
+            if (gen !== generation) return;
+          }
+          saveNavigation();
+          installProject(index, snapshot.name, snapshot.main);
+          models = restoredModels;
+          snapshotId = snapshot.id;
+          $("forget-session").hidden = false;
+          if (!navigation) {
+            writePreference(navigationKey(snapshotId), {id: snapshotId});
+            await openWorkflow(activeMain || snapshot.files[0].path);
+            return;
+          }
+          if (navigation.layout) applyProjectLayout(navigation.layout);
+          const views = navigation.views.map(savedView => {
+            const m = models.get(savedView.path);
+            if (!m) return null;
+            const {nodes} = nodeIndex(m);
+            return {...savedView, m, node: nodes[savedView.node] || m.body,
+              selection: nodes[savedView.selection], folded: new Set(savedView.folded.map(i => nodes[i]).filter(Boolean))};
+          });
+          for (const i of navigation.tabs) {
+            const view = views[i];
+            if (view) openTabs.set(view.path, view);
+          }
+          frames = navigation.history.map(i => views[i]).filter(view => view && openTabs.has(view.path));
+          closedFolders = new Set(navigation.folders);
+          $("filter").value = navigation.filter || "";
+          if (here()) render();
+          else listFiles();
+      }
+      async function loadFiles(items) {
+        const gen = ++generation;
+        ++request;
+        const files = Array.from(items);
+        const rel = (f) =>
+          f.webkitRelativePath
+            ? f.webkitRelativePath.split("/").slice(1).join("/")
+            : f.name;
+        const workflows = files
+          .filter((f) => /\.xaml$/i.test(f.name))
+          .sort((a, b) => rel(a).localeCompare(rel(b)));
+        if (!workflows.length) {
+          status(
+            "No XAML workflow source found. Select the original project folder or extracted package containing .xaml files.",
+          );
+          return;
+        }
+        const index = new Map();
+        for (const file of workflows) {
+          const path = rel(file);
+          if (index.has(key(path))) {
+            status(
+              "Ambiguous filenames. Open the project folder to preserve its directory structure.",
+            );
+            return;
+          }
+          index.set(key(path), {
+            path,
+            file,
+          });
+        }
+        const json = files.find((f) => rel(f).toLowerCase() === "project.json");
+        let main = "", manifestId = "",
+          warning = "";
+        if (json) {
+          try {
+            const manifest = JSON.parse(await readFile(json));
+            if (typeof manifest.main === "string") main = manifest.main;
+            if (typeof manifest.projectId === "string") manifestId = manifest.projectId;
+          } catch {
+            warning =
+              "Could not read project.json. Choose a workflow in Project explorer.";
+          }
+        }
+        if (gen !== generation) return;
+        const name = files.find(f => f.webkitRelativePath)?.webkitRelativePath.split("/")[0] || "Workflow files";
+        const snapshot = {id: crypto.randomUUID(), name, main, manifestId, files: []};
+        let replacedId = null;
+        try {
+          await ensureCatalog();
+          for (const item of index.values()) {
+            // Copy the bytes instead of keeping references to OS-backed File objects.
+            snapshot.files.push({path: item.path, file: new Blob([await item.file.arrayBuffer()])});
+            if (gen !== generation) return;
+          }
+          const signature = await fingerprint(snapshot);
+          await editCatalog((catalog, store) => {
+            if (gen !== generation) return;
+            const same = catalog.items.find(item => item.signature === signature &&
+              (!manifestId || !item.manifestId || item.manifestId === manifestId));
+            if (same) {
+              snapshot.id = same.id;
+              if (manifestId) same.manifestId = manifestId;
+              markRecent(catalog, same);
+              return;
+            }
+            const previous = manifestId && catalog.items.find(item => item.manifestId === manifestId && item.folder === name);
+            if (previous) {
+              replacedId = previous.id;
+              catalog.items = catalog.items.filter(item => item.id !== replacedId);
+              store.delete(projectKey(replacedId));
+            }
+            store.put(snapshot, projectKey(snapshot.id));
+            markRecent(catalog, catalogItem(snapshot, signature));
+          });
+          if (gen !== generation) return;
+          if (replacedId) localStorage.removeItem(storagePrefix + ":" + navigationKey(replacedId));
+          await restoreSnapshot(snapshot, gen, false);
+        } catch {
+          if (gen !== generation) return;
+          saveNavigation();
+          snapshotId = null;
+          $("forget-session").hidden = true;
+          installProject(index, name, main);
+          await openWorkflow(activeMain || filePath("Main.xaml") || workflows.map(rel)[0]);
+          warning = [warning, "The project is open for this visit, but the browser could not save its local copy."].filter(Boolean).join(" ");
+        }
+        if (gen === generation && warning)
+          status([$("notice").textContent, warning].filter(Boolean).join(" "));
+      }
+      for (const [button, input] of [
+        ["openFiles", "files"],
+        ["openFolder", "folder"],
+      ]) {
+        $(button).onclick = () => $(input).click();
+        $(input).onchange = (e) => {
+          const items = Array.from(e.target.files);
+          e.target.value = "";
+          if (items.length) loadFiles(items);
+        };
+      }
+      const workspace = document.querySelector(".workspace");
+      const panelNames = ["project", "properties", "variables"];
+      const savedLayout = readPreference("layout") || {};
+      let layoutReady = false;
+      function captureLayout() {
+        const sizes = {};
+        for (const name of panelNames) {
+          const size = parseFloat(workspace.style.getPropertyValue("--preferred-" + name));
+          if (Number.isFinite(size)) sizes[name] = size;
+        }
+        const expanded = {};
+        for (const toggle of document.querySelectorAll(".panel-toggle")) {
+          expanded[toggle.getAttribute("aria-controls")] = toggle.getAttribute("aria-expanded") === "true";
+        }
+        return {sizes, expanded, dataTab: $("variables-body").getAttribute("aria-labelledby"), scope: $("variable-filter").value};
+      }
+      function saveLayout() {
+        if (!layoutReady) return;
+        writePreference("layout", captureLayout());
+        scheduleNavigationSave();
+      }
+      function applyProjectLayout(layout) {
+        layoutReady = false;
+        try {
+          for (const name of panelNames) {
+            const size = layout.sizes?.[name];
+            const property = "--preferred-" + name;
+            if (Number.isFinite(size) && size > 0) workspace.style.setProperty(property, size + "px");
+            else workspace.style.removeProperty(property);
+          }
+          $("variable-filter").value = layout.scope === "scope" ? "scope" : "all";
+          $(layout.dataTab === "arguments-tab" ? "arguments-tab" : "variables-tab").click();
+          for (const toggle of document.querySelectorAll(".panel-toggle")) {
+            const expanded = layout.expanded?.[toggle.getAttribute("aria-controls")];
+            if (typeof expanded === "boolean" && toggle.getAttribute("aria-expanded") !== String(expanded)) toggle.click();
+          }
+          writePreference("layout", captureLayout());
+        } finally { layoutReady = true; }
+      }
+      function enablePanelResize(name) {
+        const grip = $(name + "-grip");
+        const pane = document.querySelector("." + name + "-dock");
+        const vertical = grip.getAttribute("aria-orientation") === "vertical";
+        const dimension = vertical ? "width" : "height";
+        const coordinate = vertical ? "clientX" : "clientY";
+        const direction = name === "project" ? 1 : -1;
+        let drag = null;
+
+        function bounds() {
+          const total = workspace.getBoundingClientRect()[dimension];
+          const size = pane.getBoundingClientRect()[dimension];
+          const canvas = $("main").getBoundingClientRect()[dimension];
+          const minimum = vertical ? Math.min(140, total * 0.26) : Math.min(85, total * 0.30);
+          const canvasMinimum = vertical ? Math.min(320, total * 0.38) : Math.min(180, total * 0.45);
+          return {size, minimum, maximum: Math.max(minimum, size + canvas - canvasMinimum)};
+        }
+        function resize(size) {
+          const {minimum, maximum} = bounds();
+          const pixels = Math.max(minimum, Math.min(maximum, size));
+          workspace.style.setProperty("--preferred-" + name, pixels + "px");
+        }
+        grip.onpointerdown = event => {
+          if (event.button !== 0 || !event.isPrimary || drag) return;
+          event.preventDefault();
+          grip.focus({preventScroll: true});
+          grip.setPointerCapture(event.pointerId);
+          drag = {id: event.pointerId, origin: event[coordinate], size: bounds().size};
+          grip.classList.add("resizing");
+        };
+        grip.onpointermove = event => {
+          if (drag?.id === event.pointerId) resize(drag.size + direction * (event[coordinate] - drag.origin));
+        };
+        grip.onpointerup = event => {
+          if (drag?.id === event.pointerId) {
+            grip.onpointermove(event);
+            grip.releasePointerCapture(event.pointerId);
+          }
+        };
+        grip.onlostpointercapture = () => {
+          drag = null;
+          grip.classList.remove("resizing");
+          saveLayout();
+        };
+        grip.onkeydown = event => {
+          const {size, minimum, maximum} = bounds();
+          const step = direction * (event.shiftKey ? 48 : 12);
+          const lower = vertical ? "ArrowLeft" : "ArrowUp";
+          const upper = vertical ? "ArrowRight" : "ArrowDown";
+          const sizes = {Home: minimum, End: maximum, [lower]: size - step, [upper]: size + step};
+          if (!(event.key in sizes)) return;
+          event.preventDefault();
+          resize(sizes[event.key]);
+          saveLayout();
+        };
+        const updateAccessibleSize = new ResizeObserver(() => {
+          if (!grip.getClientRects().length) return;
+          const {size, minimum, maximum} = bounds();
+          grip.setAttribute("aria-valuemin", Math.round(minimum));
+          grip.setAttribute("aria-valuemax", Math.round(maximum));
+          grip.setAttribute("aria-valuenow", Math.round(size));
+          grip.setAttribute("aria-valuetext", Math.round(size) + " pixels");
+        });
+        updateAccessibleSize.observe(pane);
+        updateAccessibleSize.observe($("main"));
+      }
+      for (const name of panelNames) {
+        const size = savedLayout.sizes?.[name];
+        if (Number.isFinite(size) && size > 0) workspace.style.setProperty("--preferred-" + name, size + "px");
+        enablePanelResize(name);
+      }
+      for (const toggle of document.querySelectorAll(".panel-toggle")) {
+        const body = $(toggle.getAttribute("aria-controls"));
+        function setExpanded(expanded) {
+          body.hidden = !expanded;
+          toggle.setAttribute("aria-expanded", String(expanded));
+          const name = toggle.textContent.trim() || "variables and arguments";
+          toggle.title = (expanded ? "Collapse " : "Expand ") + name;
+          toggle.setAttribute("aria-label", toggle.title);
+          if (expanded && body.id === "variables-body") renderDataPanel();
+          saveLayout();
+        }
+        setExpanded(savedLayout.expanded?.[body.id] ?? (body.id === "variables-body" || !matchMedia("(max-width: 750px)").matches));
+        toggle.onclick = () => setExpanded(body.hidden);
+      }
+      const dataTabs = [$("variables-tab"), $("arguments-tab")];
+      for (const tab of dataTabs) {
+        tab.onclick = () => {
+          for (const item of dataTabs) {
+            item.setAttribute("aria-selected", String(item === tab));
+            item.tabIndex = item === tab ? 0 : -1;
+          }
+          $("variables-body").setAttribute("aria-labelledby", tab.id);
+          $("variable-filter").hidden = tab === $("arguments-tab");
+          if ($("variables-body").hidden) document.querySelector('.panel-toggle[aria-controls="variables-body"]').click();
+          else renderDataPanel();
+          $("variables-body").scrollTop = 0;
+          saveLayout();
+        };
+        tab.onkeydown = event => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const next = event.key === "Home" ? dataTabs[0] : event.key === "End" ? dataTabs[1] : dataTabs.find(item => item !== tab);
+          next.click();
+          next.focus();
+        };
+      }
+      if (savedLayout.dataTab === "arguments-tab") {
+        const wasCollapsed = $("variables-body").hidden;
+        $("arguments-tab").click();
+        if (wasCollapsed) document.querySelector('.panel-toggle[aria-controls="variables-body"]').click();
+      }
+      if (savedLayout.scope === "scope") $("variable-filter").value = "scope";
+      layoutReady = true;
+      $("variable-filter").onchange = () => { renderDataPanel(); saveLayout(); };
+      $("mapping-dialog").onclose = () => $("mapping-values").replaceChildren();
+      $("filter").oninput = listFiles;
+      $("recent-projects").onclick = async () => {
+        const list = $("recent-list");
+        list.replaceChildren(el("p", "Loading projects…", "muted"));
+        $("recent-dialog").showModal();
+        try {
+          await ensureCatalog();
+          const catalog = await projectRecord("readonly", store => store.get(recentKey));
+          list.replaceChildren();
+          for (const item of catalog?.items || []) {
+            const button = btn("", () => {
+              $("recent-dialog").close();
+              if (snapshotId !== item.id) restoreProject(item.id);
+            }, "recent-project");
+            const current = item.id === snapshotId;
+            if (current) button.setAttribute("aria-current", "true");
+            const date = new Date(item.lastOpened).toLocaleString();
+            const saved = readPreference(navigationKey(item.id));
+            const lastFile = current ? here()?.path : saved?.views?.[saved.history?.at(-1)]?.path;
+            button.append(el("strong", item.name));
+            if (lastFile && lastFile !== item.name) button.append(el("span", lastFile));
+            button.append(el("small",
+              (current ? "Current · " : "") + item.count + (item.count === 1 ? " workflow" : " workflows") + " · " + date));
+            list.append(button);
+          }
+          if (!list.childElementCount) list.append(el("p", "Open a project folder or workflow files to add them here.", "muted"));
+        } catch {
+          list.replaceChildren(el("p", "The browser could not read your saved projects.", "muted"));
+        }
+      };
+      $("forget-session").onclick = async () => {
+        const gen = generation;
+        const id = snapshotId;
+        try {
+          if (!id) return;
+          await editCatalog((catalog, store) => {
+            store.delete(projectKey(id));
+            catalog.items = catalog.items.filter(item => item.id !== id);
+            if (catalog.active === id) catalog.active = null;
+          });
+          localStorage.removeItem(storagePrefix + ":" + navigationKey(id));
+          if (readPreference("navigation")?.id === id) localStorage.removeItem(storagePrefix + ":navigation");
+          if (gen !== generation) return;
+          snapshotId = null;
+          $("forget-session").hidden = true;
+          status("Project removed from Recent projects. Your current workflows are still open.");
+        } catch { status("Could not remove the saved session from browser storage."); }
+      };
+      for (const event of ["click", "input", "change", "drop"]) {
+        document.addEventListener(event, scheduleNavigationSave);
+      }
+      $("main").addEventListener("scroll", scheduleNavigationSave, {passive: true});
+      window.addEventListener("pagehide", saveNavigation);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) saveNavigation();
+      });
+      $("demo").onclick = () => {
+        const ns =
+          ' xmlns="' +
+          WF +
+          '" xmlns:x="' +
+          X +
+          '" xmlns:ui="http://schemas.uipath.com/workflow/activities"';
+        const main =
+          "<Activity" +
+          ns +
+          '><x:Members><x:Property Name="in_Amount" Type="InArgument(x:Decimal)"/></x:Members><StateMachine DisplayName="Invoice review"><StateMachine.InitialState><State x:Name="check" DisplayName="Check invoice"><State.Entry><Sequence DisplayName="Review invoice details"><ui:InvokeWorkflowFile DisplayName="Open review steps" WorkflowFileName="Review.xaml"><ui:InvokeWorkflowFile.Arguments><InArgument x:TypeArguments="x:Decimal" x:Key="in_Amount">[in_Amount]</InArgument></ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile></Sequence></State.Entry><State.Transitions><Transition DisplayName="Review complete" To="{x:Reference finish}" Condition="[in_Amount &gt;= 0]"/></State.Transitions></State></StateMachine.InitialState><x:Reference>check</x:Reference><State x:Name="finish" DisplayName="Archive invoice" IsFinal="True"/></StateMachine></Activity>';
+        const review =
+          "<Activity" +
+          ns +
+          '><x:Members><x:Property Name="in_Amount" Type="InArgument(x:Decimal)"/></x:Members><Flowchart DisplayName="Review steps" StartNode="{x:Reference amount}"><FlowDecision x:Name="amount" DisplayName="Requires approval?" Condition="[in_Amount &gt; 1000]" True="{x:Reference manual}" False="{x:Reference auto}"/><FlowStep x:Name="manual"><Sequence DisplayName="Request approval"><ui:LogMessage DisplayName="Record manual review" Message="[&quot;Approval required&quot;]"/></Sequence></FlowStep><FlowStep x:Name="auto"><ui:LogMessage DisplayName="Record automatic approval" Message="[&quot;Approved&quot;]"/></FlowStep></Flowchart></Activity>';
+        loadFiles([
+          new File([main], "Main.xaml"),
+          new File([review], "Review.xaml"),
+        ]);
+      };
+      restoreProject();
+    </script>
+  </body>
+</html>
