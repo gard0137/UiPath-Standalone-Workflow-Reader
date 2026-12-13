@@ -2,11 +2,13 @@
 
 A single-file, read-only viewer for UiPath XAML projects. Use it to trace automation logic, inspect expressions, and review arguments before rebuilding a workflow in Automation Anywhere. It runs locally in a browser using built-in browser APIs and requires no UiPath installation, license, or third-party libraries.
 
-**[Try the live demo on GitHub Pages](https://gard0137.github.io/UiPath-Workflow-Reader/Workflow%20Reader.html?demo=invoice)**
+**[Explore REFramework in the live demo](https://gard0137.github.io/UiPath-Workflow-Reader/Workflow%20Reader.html?demo=reframework)**
 
-The demo opens a sample invoice workflow. Double-click **Check invoice**, then choose **Open workflow** to follow the call into `Review.xaml` and inspect the approval decision. You can try it without downloading the reader or supplying any files.
+Start in `Main.xaml` and double-click **Initialization**. On **Invoke InitAllSettings workflow**, choose **Open workflow** to see how the framework loads configuration settings. Click `out_Config` in **Arguments** to trace where the dictionary is populated and passed back to the caller.
 
-[![REFramework’s four-state diagram with Initialization selected. Open the interactive invoice demo.](docs/screenshots/state-machine.png)](https://gard0137.github.io/UiPath-Workflow-Reader/Workflow%20Reader.html?demo=invoice)
+[![Open the live REFramework demo showing the four states of Main.xaml](docs/screenshots/state-machine.png)](https://gard0137.github.io/UiPath-Workflow-Reader/Workflow%20Reader.html?demo=reframework)
+
+The demo includes all 13 XAML workflows from [UiPath’s REFramework template](https://github.com/UiPath/ReFrameWork/tree/9778e76f06899eb9b5def1570fadd0fe6b8bddf2), distributed under the [MIT license](https://github.com/UiPath/ReFrameWork/blob/9778e76f06899eb9b5def1570fadd0fe6b8bddf2/LICENSE). It opens in memory and keeps your saved projects separate.
 
 ## Open a project
 
