@@ -14,7 +14,7 @@ The demo includes all 13 XAML workflows from [UiPath’s REFramework template](h
 
 1. Download [Workflow Reader.html](./Workflow%20Reader.html) using GitHub’s **Download raw file** button, or clone this repository.
 2. Open the HTML file in Edge or Chrome. There is no build or install step.
-3. Choose **Open project folder** and select the folder containing your project's `project.json`. Choose **Open files** to inspect individual XAML files, or **Explore an example** to try the viewer before opening a project.
+3. Choose **Open project folder** and select the folder containing your project's `project.json`. Choose **Open files** to inspect individual XAML files, or **Explore an example** to open all 13 REFramework workflows offline.
 
 ## Read a workflow
 

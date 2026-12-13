@@ -6886,14 +6886,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
         saveTimer = setTimeout(saveNavigation, 180);
       }
       let projectLanguage = "";
-      let previewingSample = false;
+      let openedFromDemoLink = false;
       function installProject(index, name, main, language = "") {
-        if (previewingSample) {
+        if (openedFromDemoLink) {
           // A reload should now resume the project the visitor chose.
           const url = new URL(location.href);
           url.searchParams.delete("demo");
           history.replaceState(null, "", url);
-          previewingSample = false;
+          openedFromDemoLink = false;
         }
         projectLanguage = language;
         project = index;
@@ -7297,26 +7297,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) saveNavigation();
       });
-      function exampleFiles() {
-        const ns =
-          ' xmlns="' +
-          WF +
-          '" xmlns:x="' +
-          X +
-          '" xmlns:ui="http://schemas.uipath.com/workflow/activities"';
-        const main =
-          "<Activity" +
-          ns +
-          '><x:Members><x:Property Name="in_Amount" Type="InArgument(x:Decimal)"/></x:Members><StateMachine DisplayName="Invoice review"><StateMachine.InitialState><State x:Name="check" DisplayName="Check invoice"><State.Entry><Sequence DisplayName="Review invoice details"><ui:InvokeWorkflowFile DisplayName="Open review steps" WorkflowFileName="Review.xaml"><ui:InvokeWorkflowFile.Arguments><InArgument x:TypeArguments="x:Decimal" x:Key="in_Amount">[in_Amount]</InArgument></ui:InvokeWorkflowFile.Arguments></ui:InvokeWorkflowFile></Sequence></State.Entry><State.Transitions><Transition DisplayName="Review complete" To="{x:Reference finish}" Condition="[in_Amount &gt;= 0]"/></State.Transitions></State></StateMachine.InitialState><x:Reference>check</x:Reference><State x:Name="finish" DisplayName="Archive invoice" IsFinal="True"/></StateMachine></Activity>';
-        const review =
-          "<Activity" +
-          ns +
-          '><x:Members><x:Property Name="in_Amount" Type="InArgument(x:Decimal)"/></x:Members><Flowchart DisplayName="Review steps" StartNode="{x:Reference amount}"><FlowDecision x:Name="amount" DisplayName="Requires approval?" Condition="[in_Amount &gt; 1000]" True="{x:Reference manual}" False="{x:Reference auto}"/><FlowStep x:Name="manual"><Sequence DisplayName="Request approval"><ui:LogMessage DisplayName="Record manual review" Message="[&quot;Approval required&quot;]"/></Sequence></FlowStep><FlowStep x:Name="auto"><ui:LogMessage DisplayName="Record automatic approval" Message="[&quot;Approved&quot;]"/></FlowStep></Flowchart></Activity>';
-        return [
-          new File([main], "Main.xaml"),
-          new File([review], "Review.xaml"),
-        ];
-      }
       function previewFramework() {
         // Invalidate any pending restore and leave the visitor's saved project active.
         ++generation;
@@ -7330,15 +7310,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
           if (path === manifest.main) main = parse(source.textContent);
         }
         installProject(sample, "ReFrameWork", manifest.main);
-        previewingSample = true;
         models.set(activeMain, main);
         visit({path: activeMain, node: main.body, m: main, folded: new Set(), scroll: 0,
           zoom: "fit", selection: target(main.body, "InitialState", main)});
       }
-      $("demo").onclick = location.protocol === "file:" ? () => loadFiles(exampleFiles()) : previewFramework;
+      $("demo").onclick = previewFramework;
       const demo = new URLSearchParams(location.search).get("demo");
       if (demo === "reframework" || demo === "invoice") {
         previewFramework();
+        openedFromDemoLink = true;
       } else {
         restoreProject();
       }
