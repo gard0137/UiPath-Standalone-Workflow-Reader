@@ -1,6 +1,6 @@
 # UiPath Standalone Workflow Reader
 
-A single-file, read-only viewer for UiPath XAML projects. Use it to trace automation logic, inspect expressions, and review arguments before rebuilding a workflow in Automation Anywhere. It runs locally in a browser using built-in browser APIs and requires no UiPath installation, license, or third-party libraries.
+A single-file, read-only viewer for UiPath XAML projects. Use it to trace automation logic, inspect expressions. It runs locally in a browser using built-in browser APIs and requires no UiPath installation, license, or third-party libraries.
 
 **[Explore REFramework in the live demo](https://gard0137.github.io/UiPath-Workflow-Reader/Workflow%20Reader.html?demo=reframework)**
 
