@@ -12,6 +12,7 @@ A single-file, read-only viewer for UiPath XAML projects. Use it to trace automa
 
 ## Read a workflow
 
+- Choose **Search** in Project Explorer or press **Ctrl+Shift+F** (**Cmd+Shift+F** on Mac) to search names, activity types, and saved expressions across every loaded XAML file. Results are grouped by file. Select a result to open the activity, or select a declaration to see its row in **Variables** or **Arguments**. The result list stays open so you can follow the next match.
 - Select a state or flowchart node to highlight its outgoing routes and destinations. Double-click to open it. **Reading size** keeps large diagrams legible while you scroll. **Fit diagram** shows the whole map.
 - Follow the arrows in a sequence. Within an activity, the canvas groups the loop body, **Then** and **Else** branches, named switch cases, and **Try**, **Catches**, and **Finally** sections. Assignments show the destination alongside the assigned value.
 - Collapse a complex activity to see its summary, or choose **Use saved folds** to apply the expanded and collapsed states recorded in the XAML. **View parent** moves up one level within the current workflow.

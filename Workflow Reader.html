@@ -1155,6 +1155,21 @@ header strong::before {
         .data-row { display: block; }
         .assignment-fields > .data-row { display: grid; }
       }
+      .explorer-modes { display: flex; gap: 2px; margin: 0 0 10px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: #eee; }
+      .explorer-modes button { flex: 1; padding: 4px; border: 0; background: transparent; font-size: 12px; }
+      .explorer-modes button[aria-pressed="true"] { background: white; box-shadow: 0 1px 3px #0002; font-weight: 600; }
+      #project-query { box-sizing: border-box; width: 100%; padding: 7px 9px; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 5px; }
+      #search-kind { max-width: 100%; margin-top: 6px; font: inherit; font-size: 12px; }
+      #search-status, .result-context { color: #595959; font-size: 12px; }
+      #search-results h3 { margin: 14px 0 4px; font-size: 12px; overflow-wrap: anywhere; }
+      .search-result { display: grid; gap: 2px; width: 100%; padding: 6px 8px; margin: 2px 0; text-align: left; border-color: transparent; background: transparent; }
+      .search-result:hover, .search-result[aria-current="true"] { background: #ebebeb; border-color: var(--line); }
+      .search-result strong, .search-result code, .result-context { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+      .search-result strong { font-size: 13px; }
+      .search-result code { font-size: 12px; }
+      .search-result mark, .search-hit { background-color: #fff0bb; color: #292514; }
+      #variables-body tr.search-hit td { background: #fff0bb; }
+      .search-more { margin: 8px 0; }
     </style>
   </head>
   <body>
@@ -1175,8 +1190,24 @@ header strong::before {
       <aside class="side-dock project-dock" aria-label="Project explorer">
         <button class="panel-toggle" aria-controls="project-pane" aria-expanded="true">Project explorer</button>
         <div id="project-pane" class="panel-body">
+          <div class="explorer-modes" role="group" aria-label="Project explorer view">
+            <button id="browse-mode" aria-pressed="true">Files</button>
+            <button id="search-mode" aria-pressed="false" title="Search project (Ctrl+Shift+F)" disabled>Search</button>
+          </div>
           <input id="filter" aria-label="Filter workflow files" placeholder="Filter workflows" disabled />
           <div id="explorer"><p class="muted">No project open</p></div>
+          <div id="project-search" hidden>
+            <input type="search" id="project-query" aria-label="Search across project workflows" placeholder="Search all workflows" autocomplete="off" />
+            <select id="search-kind" aria-label="Search result type">
+              <option value="">All result types</option>
+              <option value="Activity">Activities</option>
+              <option value="Variable">Variables</option>
+              <option value="Expression">Expressions and values</option>
+              <option value="Argument">Workflow arguments</option>
+            </select>
+            <p id="search-status" role="status"></p>
+            <div id="search-results"></div>
+          </div>
         </div>
       </aside>
       <div id="project-grip" class="panel-divider" role="separator" tabindex="0" aria-label="Resize Project explorer" aria-controls="project-pane" aria-orientation="vertical"></div>
@@ -1953,19 +1984,16 @@ header strong::before {
           if (diagram(p)) return p;
         return null;
       }
-      function variableDefault(declaration) {
+      function variableDefault(declaration, structured = tree) {
         if (declaration.hasAttribute("Default")) return declaration.getAttribute("Default");
         const value = property(declaration, "Default");
         if (!value) return "—";
-        const expression = value.firstElementChild;
-        if (!expression) return ownText(value);
-        return expression.getAttribute("ExpressionText") ?? expression.getAttribute("Value") ??
-          (expression.textContent.trim() || expression.tagName);
+        return value.firstElementChild ? savedArgumentValue(value, structured) : ownText(value);
       }
       const argumentDirections = new Map([
         ["InArgument", "Input"], ["OutArgument", "Output"], ["InOutArgument", "Input / output"],
       ]);
-      function savedArgumentValue(n) {
+      function savedArgumentValue(n, structured = tree) {
         if (!n) return "—";
         for (const attr of ["ExpressionText", "Value"]) {
           if (n.hasAttribute(attr)) return n.getAttribute(attr);
@@ -1973,8 +2001,8 @@ header strong::before {
         const text = ownText(n);
         if (text) return text;
         const children = visible(n);
-        if (children.length === 1) return savedArgumentValue(children[0]);
-        if (children.length || attrs(n).some(a => !["TypeArguments", "Key"].includes(a.localName))) return tree(n);
+        if (children.length === 1) return savedArgumentValue(children[0], structured);
+        if (children.length || attrs(n).some(a => !["TypeArguments", "Key"].includes(a.localName))) return structured(n);
         if (n.namespaceURI === X && n.localName === "Null") return "{x:Null}";
         return argumentDirections.has(n.localName) ? "Unassigned" : n.localName;
       }
@@ -1994,7 +2022,7 @@ header strong::before {
         }
         return table;
       }
-      function workflowArguments(root) {
+      function workflowArguments(root, structured = tree) {
         const members = elements(root).find(c => c.namespaceURI === X && c.localName === "Members");
         const className = xattr(root, "Class")?.split(".").pop();
         const rows = [];
@@ -2007,7 +2035,7 @@ header strong::before {
           const propertyName = className + "." + name;
           const attribute = Array.from(root.attributes).find(a => a.localName === propertyName);
           const defaultNode = elements(root).find(c => c.localName === propertyName) || property(member, "Default");
-          const value = attribute?.value ?? member.getAttribute("Default") ?? savedArgumentValue(defaultNode);
+          const value = attribute?.value ?? member.getAttribute("Default") ?? savedArgumentValue(defaultNode, structured);
           rows.push([name, argumentDirections.get(match[1]), match[2] || "—", value]);
         }
         return rows;
@@ -2081,7 +2109,9 @@ header strong::before {
           const type = xattr(declaration, "TypeArguments") || declaration.getAttribute("Type");
           return [label(declaration), type || "—", label(owner), variableDefault(declaration)];
         });
-        body.replaceChildren(dataTable("Workflow variable declarations", ["Name", "Type", "Scope", "Default"], values));
+        const table = dataTable("Workflow variable declarations", ["Name", "Type", "Scope", "Default"], values);
+        rows.forEach(({declaration}, i) => variableRows.set(declaration, table.tBodies[0].rows[i]));
+        body.replaceChildren(table);
       }
       function select(n) {
         if (selected) buttons.get(selected)?.classList.remove("selected");
@@ -2936,6 +2966,20 @@ header strong::before {
         const tree = explorerRoot && folderRow(explorerRoot, projectName, "");
         ex.append(tree || el("p", "No matching workflows", "muted"));
       }
+      let pendingModels = new Map();
+      async function workflowModel(path) {
+        if (models.has(path)) return models.get(path);
+        const pending = pendingModels, cache = models;
+        if (!pending.has(path)) {
+          const item = project.get(key(path));
+          pending.set(path, readFile(item.file).then(source => {
+            const model = parse(source);
+            cache.set(path, model);
+            return model;
+          }).finally(() => pending.delete(path)));
+        }
+        return pending.get(path);
+      }
       async function openWorkflow(path) {
         const token = ++request;
         try {
@@ -2943,19 +2987,223 @@ header strong::before {
             visit(openTabs.get(path));
             return;
           }
-          let m = models.get(path);
-          if (!m) {
-            const item = project.get(key(path));
-            const source = await readFile(item.file);
-            if (token !== request) return;
-            m = parse(source);
-            models.set(path, m);
-          }
+          const m = models.get(path) || await workflowModel(path);
+          if (token !== request) return;
           entry(path, m.body, m);
         } catch (e) {
           if (token === request) status(path + " — " + e.message);
         }
       }
+      const variableRows = new WeakMap();
+      let searchIndex, searchTimer, searchVersion = 0;
+      function setSearchMode(searching) {
+        $("project-search").hidden = !searching;
+        $("filter").hidden = $("explorer").hidden = searching;
+        $("search-mode").setAttribute("aria-pressed", String(searching));
+        $("browse-mode").setAttribute("aria-pressed", String(!searching));
+        if (searching) $("project-query").focus();
+      }
+      function resetProjectSearch() {
+        clearTimeout(searchTimer);
+        ++searchVersion;
+        searchIndex = null;
+        $("search-mode").disabled = !project.size;
+        $("project-query").value = "";
+        $("search-kind").value = "";
+        $("search-results").replaceChildren();
+        $("search-status").textContent = "Find an activity, variable, argument, or expression.";
+        setSearchMode(false);
+      }
+      function searchableItems(m) {
+        const items = [];
+        function defaultText(n) {
+          return [...attrs(n).filter(a => a.namespaceURI !== X).map(a => a.value),
+            ownText(n), ...visible(n).map(defaultText)].filter(Boolean).join("\n");
+        }
+        function add(kind, node, name, value, extra = {}) {
+          if (!name && !value) return;
+          items.push({kind, node, name, value, ...extra});
+        }
+        for (const {declaration, owner} of m.variables) {
+          const name = label(declaration);
+          add("Variable", owner, name, "", {declaration});
+          const value = variableDefault(declaration, defaultText);
+          if (value && value !== "—") add("Expression", owner, name + " default", value, {declaration});
+        }
+        for (const [name, , , value] of workflowArguments(m.root, defaultText)) {
+          add("Argument", m.body, name, "", {argument: name});
+          if (value && value !== "—") add("Expression", m.body, name + " default", value, {argument: name});
+        }
+        function walk(n, owner, field) {
+          const type = n.localName;
+          if (isRef(n) || (n.namespaceURI === WF && type === "Variable") ||
+              (n.namespaceURI === X && ["Members", "Null"].includes(type))) return;
+          const propertyNode = type.includes(".");
+          const delegate = n.namespaceURI === WF && /^Delegate(In|Out)Argument$/.test(type);
+          const wrapper = n.namespaceURI === X || delegate ||
+            /^(InArgument|InOutArgument|OutArgument|ActivityAction|ActivityFunc|Literal|Dictionary|List|Collection|VisualBasicValue|VisualBasicReference|CSharpValue|CSharpReference)$/.test(type);
+          if (propertyNode) {
+            if (!type.endsWith(".Expression")) field = propLabel(n);
+          } else if (!wrapper) {
+            const parent = nodeType(n) ? containingGraph(n) : owner;
+            add("Activity", n, label(n), "", {type: n.tagName, context: parent && label(parent)});
+            owner = n;
+            field = "";
+          }
+          if (!owner) return;
+          const binding = xattr(n, "Key");
+          if (binding !== null) field = binding;
+          if (delegate && n.hasAttribute("Name")) add("Variable", owner, n.getAttribute("Name"), "", {context: "Parameter · " + label(owner)});
+          for (const a of attrs(n)) {
+            if (a.namespaceURI === X || !a.value || ["DisplayName", "Name"].includes(a.localName) ||
+                /^\{[\w.-]+:(?:Null\}|Reference\s)/.test(a.value)) continue;
+            const name = wrapper && ["ExpressionText", "Value"].includes(a.localName) ? field || "Value" : readable(a.localName);
+            add("Expression", owner, name, a.value);
+          }
+          const text = ownText(n);
+          if (text) add("Expression", owner, field || "Value", text);
+          for (const child of visible(n)) walk(child, owner, field);
+        }
+        walk(m.body, null, "");
+        return items;
+      }
+      async function indexSearchFiles(current) {
+        const files = [], skipped = [];
+        for (const {path} of current.values()) {
+          if (project !== current) break;
+          try {
+            const model = await workflowModel(path);
+            files.push({path, model, items: searchableItems(model)});
+          } catch { skipped.push(path); }
+          // Yield between files even when the parsed models are already cached.
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        return {files, skipped};
+      }
+      function markedText(value, term, excerpt = false) {
+        const at = value.toLowerCase().indexOf(term);
+        const start = excerpt ? Math.max(0, at - 35) : 0;
+        const end = excerpt ? Math.min(value.length, Math.max(85, at + term.length + 45)) : value.length;
+        const span = el("span");
+        if (start) span.append("…");
+        if (at < 0) span.append(value.slice(start, end));
+        else span.append(value.slice(start, at), el("mark", value.slice(at, at + term.length)), value.slice(at + term.length, end));
+        if (end < value.length) span.append("…");
+        return span;
+      }
+      function openSearchResult(file, hit, term) {
+        const {path, model} = file;
+        entry(path, hit.node, model);
+        const heading = $("content").querySelector(".heading");
+        const title = heading.querySelector("h1");
+        title.tabIndex = -1;
+        title.focus({preventScroll: true});
+        if (hit.declaration || hit.argument) {
+          $(hit.argument ? "arguments-tab" : "variables-tab").click();
+          const row = hit.argument ? Array.from($("variables-body").querySelectorAll("tbody tr")).find(r => r.cells[0].textContent === hit.argument) :
+            variableRows.get(hit.declaration);
+          if (row?.isConnected) {
+            row.classList.add("search-hit");
+            row.scrollIntoView({block: "nearest"});
+            if (hit.kind !== "Expression" || row.textContent.includes(hit.value)) return;
+          }
+        }
+        if (hit.kind !== "Expression") return;
+        // Only consider fields on this activity. Its children may use the same value.
+        const field = Array.from($("content").querySelectorAll(".data-row")).find(r =>
+          !r.closest("article") && r.querySelector("code")?.textContent === hit.value &&
+          r.firstElementChild.textContent.replace(/^Assign to$/i, "To").toLowerCase() === hit.name.toLowerCase());
+        if (field && field.getClientRects().length) {
+          field.querySelector("code").replaceChildren(markedText(hit.value, term));
+          field.scrollIntoView({block: "nearest"});
+        } else {
+          const summary = el("div", null, "data-row");
+          const code = el("code");
+          code.append(markedText(hit.value, term));
+          summary.append(el("span", hit.name, "data-label"), code);
+          heading.after(summary);
+        }
+      }
+      async function searchProject(term, kind, version) {
+        searchIndex ??= indexSearchFiles(project);
+        const {files, skipped} = await searchIndex;
+        if (version !== searchVersion) return;
+        const matches = [];
+        for (const file of files) {
+          for (const hit of file.items) {
+            if (kind && hit.kind !== kind) continue;
+            const words = [hit.name, hit.value];
+            if (hit.type) words.push(hit.type, readable(hit.node.localName));
+            if (words.some(word => word.toLowerCase().includes(term))) matches.push({file, hit});
+          }
+        }
+        const host = $("search-results");
+        const fileCount = new Set(matches.map(match => match.file)).size;
+        $("search-status").textContent = (matches.length === 1 ? "1 match" : matches.length + " matches") +
+          (fileCount ? " in " + fileCount + (fileCount === 1 ? " workflow" : " workflows") : "") +
+          (skipped.length ? ". Could not search " + skipped.join(", ") : "");
+        let shown = 0, lastFile;
+        function showMore() {
+          const end = Math.min(shown + 60, matches.length);
+          for (; shown < end; shown++) {
+            const {file, hit} = matches[shown];
+            if (file !== lastFile) host.append(el("h3", file.path));
+            lastFile = file;
+            const result = btn("", () => {
+              host.querySelector('[aria-current="true"]')?.removeAttribute("aria-current");
+              result.setAttribute("aria-current", "true");
+              openSearchResult(file, hit, term);
+            }, "search-result");
+            const name = el("strong");
+            name.append(markedText(hit.name, term));
+            const context = hit.kind === "Activity" ? [readable(hit.node.localName), hit.context].filter(Boolean).join(" · ") :
+              hit.kind + " · " + (hit.context || label(hit.node));
+            result.append(name, el("span", context, "result-context"));
+            if (hit.value) {
+              const code = el("code");
+              code.append(markedText(hit.value, term, true));
+              result.append(code);
+            }
+            host.append(result);
+          }
+          if (shown < matches.length) {
+            const more = btn("Show more results", () => { more.remove(); showMore(); }, "search-more");
+            host.append(more);
+          }
+        }
+        showMore();
+      }
+      $("search-mode").onclick = () => setSearchMode(true);
+      $("browse-mode").onclick = () => setSearchMode(false);
+      $("project-query").onkeydown = event => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          $("search-results").querySelector(".search-result")?.click();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          setSearchMode(false);
+          $("search-mode").focus();
+        }
+      };
+      function updateSearch() {
+        const term = $("project-query").value.trim().toLowerCase();
+        const kind = $("search-kind").value;
+        const version = ++searchVersion;
+        clearTimeout(searchTimer);
+        $("search-results").replaceChildren();
+        $("search-status").textContent = term ? "Searching workflows…" : "Find an activity, variable, argument, or expression.";
+        if (term) searchTimer = setTimeout(() => searchProject(term, kind, version), 100);
+      }
+      $("project-query").oninput = updateSearch;
+      $("search-kind").onchange = updateSearch;
+      document.addEventListener("keydown", event => {
+        if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.key.toLowerCase() !== "f" ||
+            $("search-mode").disabled || document.querySelector("dialog[open]")) return;
+        event.preventDefault();
+        if ($("project-pane").hidden) document.querySelector('[aria-controls="project-pane"].panel-toggle').click();
+        setSearchMode(true);
+        $("project-query").select();
+      });
       // Keep the project bytes in IndexedDB. Navigation and layout are small enough
       // for synchronous writes when a local-file tab is closed or reloaded.
       const storagePrefix = "workflow-reader.v1:" + location.pathname;
@@ -3092,6 +3340,8 @@ header strong::before {
         closedFolders = new Set();
         indexFolders();
         models = new Map();
+        pendingModels = new Map();
+        resetProjectSearch();
         openTabs.clear();
         frames = [];
         graphResize?.disconnect();
