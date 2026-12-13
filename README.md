@@ -12,7 +12,9 @@ A single-file, read-only viewer for UiPath XAML projects. Use it to trace automa
 
 ## Read a workflow
 
-- Double-click a state or flowchart node to open its activities. Expand sequences, loops, branches, and exception handlers in the main canvas.
+- Select a state or flowchart node to highlight its outgoing routes and destinations. Double-click to open it. **Reading size** keeps large diagrams legible while you scroll. **Fit diagram** shows the whole map.
+- Follow the arrows in a sequence. Within an activity, the canvas groups the loop body, **Then** and **Else** branches, named switch cases, and **Try**, **Catches**, and **Finally** sections. Assignments show the destination alongside the assigned value.
+- Collapse a complex activity to see its summary, or choose **Use saved folds** to apply the expanded and collapsed states recorded in the XAML. **View parent** moves up one level within the current workflow.
 - Select an activity to inspect its saved properties. Use the **Variables** and **Arguments** tabs below the canvas to review declarations, directions, types, scopes, and defaults.
 - On an **Invoke Workflow File** activity, choose **View arguments** to see the caller’s input expressions and output destinations. Choose **Open workflow** to follow a literal file path within the loaded project. For paths computed at runtime, select the destination in Project Explorer.
 - Drag file tabs to reorder them. Drag panel dividers to resize the workspace, or click a panel heading to collapse it.

@@ -1089,6 +1089,72 @@ header strong::before {
         .side-dock .panel-toggle { overflow-wrap: anywhere; }
         #project-pane, #panel { padding: 8px; }
       }
+      /* The canvas follows workflow structure; panels keep their compact table layout. */
+      #main { background-color: #f5f5f5; background-image: radial-gradient(#dadada .75px, transparent .75px); background-size: 16px 16px; }
+      .canvas-tools { gap: 6px; }
+      .stack { max-width: 1040px; margin-inline: auto; }
+      .block {
+        margin: 8px 0;
+        border: 1px solid color-mix(in srgb, var(--tone) 34%, #e6e6e6);
+        border-inline-start: 4px solid var(--tone);
+        border-radius: 8px;
+        box-shadow: 0 1px 2px #0000000c;
+      }
+      .block-head { gap: 4px; padding: 4px 8px; background: color-mix(in srgb, var(--tone) 8%, white); }
+      .block .activity { column-gap: 9px; }
+      .activity .title { font-size: 14px; line-height: 1.4; text-align: left; }
+      .activity .kind { text-transform: none; letter-spacing: 0; font-size: 11px; }
+      .activity-icon { width: 24px; height: 24px; font-size: 16px; background: white; }
+      .fold-preview { display: none; }
+      .block:has(> .block-body[hidden]) > .block-head .fold-preview {
+        display: block; width: 100%; padding-left: 33px; color: #4c5154;
+        font: 12px/1.5 Consolas, monospace; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;
+      }
+      .block-body { padding: 9px 12px; }
+      .block .block .block .block .block-body { padding: 6px 8px; }
+      .block-body:empty { display: none; }
+      .sequence-track { padding: 3px 0; min-width: 0; }
+      .sequence-track > .block { margin: 0; }
+      .step-connector { position: relative; height: 19px; width: 14px; margin: auto; }
+      .step-connector::before { content: ""; position: absolute; left: 6px; height: 14px; border-left: 1.5px solid #7c898d; }
+      .step-connector::after { content: ""; position: absolute; left: 3px; top: 9px; width: 6px; height: 6px; border: solid #7c898d; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+      .group { margin: 8px 0 4px; padding: 6px 8px; border-left: 2px solid #c9d0d0; background: #f8f9f9; border-radius: 0 5px 5px 0; }
+      .group > h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 5px; font-size: 12px; text-transform: none; letter-spacing: 0; color: #3d5055; }
+      .group > h3 code { font: 600 13px/1.4 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .group > :last-child { margin-bottom: 0; }
+      .group > h3:only-child { margin-bottom: 0; }
+      .group[data-role="Then"], .group[data-role="Else"], .group[data-role="Case"], .group[data-role="Default"] { background: #f7f5f9; border-color: #ad9eb9; }
+      .group[data-role="Try"] { background: #f5f9f7; }
+      .group[data-role="Catches"] { background: #faf7f2; }
+      .group[data-role="Finally"] { background: #f4f6f9; }
+      .branch-pair, .assignment-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 6px; }
+      .branch-pair > *, .assignment-fields > * { min-width: 0; }
+      .assignment-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+      .data-row { grid-template-columns: minmax(68px, max-content) minmax(0,1fr); align-items: baseline; }
+      .data-row code, #content .edge code { background: #f3f5f6; border-radius: 3px; padding: 3px 6px; color: #243941; user-select: text; }
+      .assignment-fields > .data-row { grid-template-columns: minmax(0,1fr); gap: 3px; padding: 2px 0; }
+      .assignment-fields code { padding: 6px 8px; box-shadow: inset 0 0 0 1px #d9dddf; }
+      .syntax-keyword { color: #654288; font-weight: 600; }
+      .syntax-literal { color: #85512b; }
+      .syntax-number { color: #205f75; }
+      .activity-note { max-width: 85ch; margin: 5px 0 8px; padding: 4px 9px; border-left: 2px solid #b8aa86; background: #fbfaf6; font-size: 12px; }
+      .activity-note summary, .lane-empty { color: #625e51; font-size: 12px; }
+      .activity-note p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .graphwrap { overscroll-behavior: contain; }
+      .graphnode.decision-node { border-top-color: #826692; background: #faf7fc; }
+      .graphnode.decision-node .kind { color: #654b78; }
+      .graphnode.route-target { border-color: #5e7781; border-style: dashed; }
+      .graph path.active-route { stroke: #315b70; stroke-width: 3; }
+      .edgelabel.active-route { color: #234b60; border-color: #718d9a; background: #e9f2f5; z-index: 2; }
+      #content .edge { border-bottom: 1px solid #dedede; background: #fff; padding: 6px 10px; margin: 0; }
+      #content .edge code { font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+      #panel .edge code { width: 100%; font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+      @media (max-width: 650px) {
+        .block-body, .block .block .block .block .block-body { padding: 4px; }
+        .group { padding: 4px; }
+        .data-row { display: block; }
+        .assignment-fields > .data-row { display: grid; }
+      }
     </style>
   </head>
   <body>
@@ -1216,11 +1282,12 @@ header strong::before {
         const child = property(e, p);
         return e.getAttribute(p) ?? (child ? child.textContent.trim() : "");
       };
-      const label = (e) =>
-        e.getAttribute("DisplayName") ||
-        e.getAttribute("Name") ||
-        xattr(e, "Key") ||
-        propLabel(e);
+      function label(e) {
+        const name = e.getAttribute("DisplayName") || e.getAttribute("Name");
+        if (name) return name;
+        const action = e.namespaceURI === WF && e.localName === "FlowStep" && actionOf(e);
+        return action ? label(action) : xattr(e, "Key") || propLabel(e);
+      }
       function el(tag, txt, cls) {
         const n = document.createElement(tag);
         if (txt != null) n.textContent = txt;
@@ -1333,6 +1400,10 @@ header strong::before {
         );
         return match ? m.refs.get(match[1].trim()) || null : null;
       }
+      function caseEntries(wrapper) {
+        return visible(wrapper).flatMap(child =>
+          child.localName === "Dictionary" && !child.hasAttributeNS(X, "Key") ? visible(child) : [child]);
+      }
       function graphData(container, m) {
         const nodes = [],
           edges = [];
@@ -1383,7 +1454,7 @@ header strong::before {
           } else {
             edgeProp(n, "Default");
             const cases = property(n, "Cases");
-            for (const c of cases ? visible(cases) : visible(n)) {
+            for (const c of cases ? caseEntries(cases) : visible(n)) {
               if (c.hasAttributeNS(X, "Key"))
                 add(
                   n,
@@ -1456,10 +1527,11 @@ header strong::before {
           return null;
         const routes = g.edges.map((e) => {
           const field = e.detail || e.from;
+          const key = e.from.localName === "FlowSwitch" ? e.caption.replace(/^Case /, "") : e.caption;
           const names =
             e.detail || e.from.localName === "FlowStep"
               ? ["ConnectorLocation"]
-              : [e.caption + "Connector", e.caption + "ConnectorLocation"];
+              : [key + "Connector", key + "ConnectorLocation"];
           const value = names
             .map((k) => viewValue(field, g.m, k))
             .find(Boolean);
@@ -1508,6 +1580,10 @@ header strong::before {
         const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
         for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
         return n;
+      }
+      function edgeCaption(edge, model) {
+        if (edge.from.localName !== "FlowDecision") return edge.caption;
+        return viewValue(edge.from, model, edge.caption + "Label") || edge.caption;
       }
       function drawGraph(g) {
         const wrap = el("div", null, "graphwrap"),
@@ -1559,8 +1635,9 @@ header strong::before {
           h: sizes[i][1],
         }));
         function placeLabel(edge, line) {
+          const caption = edgeCaption(edge, g.m);
           const length = line.getTotalLength(),
-            width = Math.min(148, Math.max(32, edge.caption.length * 6.4 + 12)),
+            width = Math.min(172, Math.max(36, caption.length * 6.5 + 16)),
             height = 21;
           for (const fraction of [0.5, 0.3, 0.7, 0.15, 0.85]) {
             const point = line.getPointAtLength(length * fraction);
@@ -1582,16 +1659,17 @@ header strong::before {
               )
                 continue;
               const name = edge.detail
-                ? edge.caption
-                : edge.caption +
+                ? caption
+                : caption +
                   " → " +
                   nodeLabel(edge.to, g.nodes.indexOf(edge.to));
               const b = btn(
-                edge.caption,
+                caption,
                 () => drill(edge.detail || edge.to),
                 "edgelabel",
               );
               b.title = name;
+              b.dataset.source = g.nodes.indexOf(edge.from);
               b.setAttribute("aria-label", "Open " + name);
               Object.assign(b.style, {
                 left: x + "px",
@@ -1662,13 +1740,14 @@ header strong::before {
           }
           const line = svg("path", {
             d,
+            "data-source": source,
             fill: "none",
             stroke: "#898989",
             "stroke-width": 1.6,
             "marker-end": "url(#arrow)",
           });
           line.append(svg("title", {}));
-          line.firstChild.textContent = e.caption;
+          line.firstChild.textContent = edgeCaption(e, g.m);
           lines.append(line);
           if (e.detail || e.caption !== "Next") placeLabel(e, line);
         }
@@ -1681,13 +1760,18 @@ header strong::before {
           b.style.height = sizes[i][1] + "px";
           b.style.left = pts[i][0] + "px";
           b.style.top = pts[i][1] + "px";
+          b.dataset.nodeIndex = i;
+          const decision = ["FlowDecision", "FlowSwitch"].includes(n.localName);
+          if (decision) b.classList.add("decision-node");
+          const condition = decision && fieldText(n, n.localName === "FlowSwitch" ? "Expression" : "Condition");
+          b.title = [nodeLabel(n, i), condition, "Double-click to open"].filter(Boolean).join("\n");
           b.append(
             el(
               "span",
               (n === g.start ? "Start · " : "") +
                 (n.getAttribute("IsFinal")?.toLowerCase() === "true"
                   ? "Final state"
-                  : readable(n.localName)),
+                  : decision && sizes[i][0] < 120 ? "◇" : readable(n.localName)),
               "kind",
             ),
             el("span", nodeLabel(n, i), "title"),
@@ -1792,10 +1876,21 @@ header strong::before {
             a.localName !== "Ignorable",
         );
       }
-      function values(n) {
+      function values(n, inspect = false) {
         const dl = el("dl", null, "props");
         for (const a of attrs(n)) {
-          dl.append(el("dt", a.name), el("dd", a.value));
+          const title = a.localName === "Annotation.AnnotationText" ? "Annotation" : readable(a.localName);
+          dl.append(el("dt", inspect ? title : a.name), el("dd", a.value));
+        }
+        if (inspect) {
+          for (const c of visible(n)) {
+            if (!c.localName.startsWith(n.localName + ".")) continue;
+            const value = scalar(c);
+            if (value === null) continue;
+            const dd = el("dd");
+            dd.append(expressionCode(value));
+            dl.append(el("dt", propLabel(c)), dd);
+          }
         }
         if (ownText(n)) dl.append(el("dt", "Value"), el("dd", ownText(n)));
         return dl;
@@ -1840,7 +1935,7 @@ header strong::before {
           row.append(
             e.detail
               ? btn(e.caption, () => drill(e.detail), "link")
-              : el("span", e.caption),
+              : el("span", edgeCaption(e, g.m)),
             el("span", "→"),
           );
           row.append(
@@ -1849,8 +1944,8 @@ header strong::before {
               : el("span", "Unresolved destination " + e.missing),
           );
           parent.append(row);
-          if (e.detail && propValue(e.detail, "Condition"))
-            parent.append(el("pre", propValue(e.detail, "Condition")));
+          const condition = e.detail && fieldText(e.detail, "Condition");
+          if (condition) row.append(expressionCode(condition));
         }
       }
       function containingGraph(n) {
@@ -1993,6 +2088,16 @@ header strong::before {
         selected = n;
         renderDataPanel();
         buttons.get(n)?.classList.add("selected");
+        if (graph && diagram(here().node)) {
+          const source = graph.nodes.indexOf(n);
+          const targets = new Set(graph.edges.filter(edge => edge.from === n && edge.to).map(edge => edge.to));
+          for (const line of $("content").querySelectorAll(".graph [data-source]")) {
+            line.classList.toggle("active-route", Number(line.dataset.source) === source);
+          }
+          for (const target of $("content").querySelectorAll(".graphnode")) {
+            target.classList.toggle("route-target", targets.has(graph.nodes[Number(target.dataset.nodeIndex)]));
+          }
+        }
         const panel = $("panel");
         panel.replaceChildren(
           el("div", n.localName, "kind"),
@@ -2008,7 +2113,7 @@ header strong::before {
               () => drill(n),
             ),
           );
-        panel.append(actions, values(n));
+        panel.append(actions, values(n, true));
         if (nodeType(n) && containingGraph(n)) {
           const owner = containingGraph(n);
           const g =
@@ -2030,10 +2135,25 @@ header strong::before {
         if (/InvokeWorkflow/.test(type)) return "invoke";
         return "step";
       }
+      function expressionCode(value) {
+        const code = el("code");
+        // Style tokens without interpreting VB/C# or modifying the saved text.
+        const tokens = /"(?:[^"\\]|\\.|"")*"|\b(?:AndAlso|OrElse|And|Or|Not|IsNot|Is|Nothing|New|True|False|null|typeof|GetType)\b|\b\d+(?:\.\d+)?\b/gi;
+        let start = 0;
+        for (const match of value.matchAll(tokens)) {
+          code.append(value.slice(start, match.index));
+          const word = match[0];
+          const tone = word.startsWith('"') ? "literal" : /^\d/.test(word) ? "number" : "keyword";
+          code.append(el("span", word, "syntax-" + tone));
+          start = match.index + word.length;
+        }
+        code.append(value.slice(start));
+        return code;
+      }
       function dataRow(host, name, value) {
         if (value === "") return;
         const row = el("div", null, "data-row");
-        row.append(el("span", name, "data-label"), el("code", value));
+        row.append(el("span", name, "data-label"), expressionCode(value));
         host.append(row);
       }
       function section(host, title) {
@@ -2053,18 +2173,19 @@ header strong::before {
       }
       function scalar(c) {
         const kids = visible(c);
-        if (!kids.length) return ownText(c);
-        if (
-          kids.length === 1 &&
-          /^(InArgument|OutArgument|InOutArgument|Literal|String|Boolean|Int32)$/.test(
-            kids[0].localName,
-          ) &&
-          !visible(kids[0]).length &&
-          !xattr(kids[0], "Key")
-        ) {
-          return ownText(kids[0]) || kids[0].getAttribute("Value");
-        }
-        return null;
+        if (!kids.length) return ownText(c) || null;
+        if (kids.length !== 1 || kids[0].hasAttributeNS(X, "Key")) return null;
+        const child = kids[0];
+        if (child.namespaceURI === X && child.localName === "Null") return "{x:Null}";
+        if (/^(?:VisualBasic|CSharp)(?:Value|Reference)$/.test(child.localName))
+          return child.getAttribute("ExpressionText") ?? (ownText(child) || null);
+        if (!(child.namespaceURI === WF && /^(?:(?:In|Out|InOut)Argument(?:\.Expression)?|Literal)$/.test(child.localName)) &&
+            !(child.namespaceURI === X && /^(String|Boolean|Int32)$/.test(child.localName))) return null;
+        return child.getAttribute("Value") ?? scalar(child);
+      }
+      function fieldText(n, name) {
+        const c = property(n, name);
+        return n.getAttribute(name) ?? (c ? scalar(c) : null);
       }
       function delegateArgument(n) {
         const handler = visible(n).find((c) =>
@@ -2073,6 +2194,22 @@ header strong::before {
         const param =
           handler && property(handler, "Argument")?.firstElementChild;
         return param?.getAttribute("Name") || "";
+      }
+      function activityPreview(n) {
+        if (n.namespaceURI === WF && n.localName === "Assign") {
+          const to = fieldText(n, "To"), value = fieldText(n, "Value");
+          if (to && value) return to + " ← " + value;
+        }
+        if (n.namespaceURI === WF && n.localName === "Sequence") {
+          const list = property(n, "Activities") || n;
+          const count = visible(list).filter(c => !c.localName.includes(".")).length;
+          return count + (count === 1 ? " activity" : " activities");
+        }
+        for (const name of ["Condition", "Expression", "WorkflowFileName", "Values", "DataTable", "Message", "Text"]) {
+          const value = fieldText(n, name);
+          if (value) return value;
+        }
+        return "";
       }
       function renderProperty(owner, c, host) {
         const name = c.localName.split(".").pop();
@@ -2158,6 +2295,12 @@ header strong::before {
           el("span", title, "title"),
           el("span", readable(n.localName), "kind"),
         );
+        const preview = activityPreview(n);
+        if (preview) {
+          const summary = el("span", preview, "fold-preview");
+          summary.title = preview;
+          b.append(summary);
+        }
         const body = el("div", null, "block-body");
         const toggle = btn(
           "",
@@ -2192,37 +2335,173 @@ header strong::before {
         toggle.textContent = expanded ? "▾" : "▸";
         toggle.setAttribute("aria-expanded", String(expanded));
       }
+      // Project known activity properties into reading order. Everything unclaimed
+      // is rendered by the generic reader, including third-party activity content.
+      function designerContent(n, host, children) {
+        const used = new Set();
+        const type = n.localName;
+        const wf = n.namespaceURI === WF;
+        function field(name, parent = host, caption = readable(name)) {
+          const attr = n.getAttributeNode(name), c = property(n, name);
+          if (!attr && !c) return false;
+          const value = fieldText(n, name);
+          if (value === null && c) renderProperty(n, c, parent);
+          else dataRow(parent, caption, value || '""');
+          used.add(attr);
+          used.add(c);
+          return true;
+        }
+        function lane(name, parent = host, empty = "") {
+          const c = property(n, name);
+          if (!c && !empty) return;
+          const group = section(parent, readable(name));
+          used.add(c);
+          const items = c ? visible(c) : [];
+          if (items.length) {
+            for (const child of items) renderChild(child, group);
+          } else if (c && ownText(c)) dataRow(group, "Value", ownText(c));
+          else if (empty) group.append(el("span", empty, "lane-empty"));
+        }
+        function renderCase(item, parent) {
+          const caseKey = xattr(item, "Key");
+          if (caseKey === null) { renderChild(item, parent); return; }
+          const group = section(parent, "Case");
+          group.firstElementChild.append(expressionCode(caseKey || '""'));
+          if (type === "FlowSwitch") {
+            const dest = resolveRef(item, here().m);
+            group.append(dest ? btn(label(dest), () => drill(dest), "destination") : referenceLink(item));
+          } else renderChild(item, group);
+        }
+        if (wf && type === "Sequence") {
+          const track = el("div", null, "sequence-track");
+          for (const c of children) {
+            if (c.localName === "Sequence.Activities") {
+              for (const child of visible(c)) renderChild(child, track);
+            } else if (!c.localName.includes(".")) renderChild(c, track);
+            else continue;
+            used.add(c);
+          }
+          for (const next of Array.from(track.children).slice(1)) {
+            const connector = el("div", null, "step-connector");
+            connector.setAttribute("aria-hidden", "true");
+            next.before(connector);
+          }
+          if (track.childElementCount) host.append(track);
+        } else if (wf && type === "Assign") {
+          const fields = el("div", null, "assignment-fields");
+          field("To", fields, "Assign to");
+          field("Value", fields, "Value");
+          if (fields.childElementCount) host.append(fields);
+        } else if (wf && type === "If") {
+          field("Condition");
+          const branches = el("div", null, "branch-pair");
+          lane("Then", branches);
+          lane("Else", branches);
+          if (branches.childElementCount) host.append(branches);
+        } else if (wf && type === "TryCatch") {
+          lane("Try");
+          lane("Catches");
+          const implicitCatches = children.filter(c => c.namespaceURI === WF && c.localName === "Catch");
+          if (implicitCatches.length) {
+            const catches = section(host, "Catches");
+            for (const c of implicitCatches) { renderChild(c, catches); used.add(c); }
+          }
+          lane("Finally");
+        } else if (wf && (type === "Switch" || type === "FlowSwitch")) {
+          field("Expression");
+          const cases = el("div", null, "case-list");
+          for (const c of children) {
+            if (c.hasAttributeNS(X, "Key")) renderCase(c, cases);
+            else if (c.localName === type + ".Cases") {
+              for (const item of caseEntries(c)) renderCase(item, cases);
+            } else continue;
+            used.add(c);
+          }
+          if (type === "Switch") lane("Default", cases);
+          else if (property(n, "Default")) {
+            renderProperty(n, property(n, "Default"), cases);
+            used.add(property(n, "Default"));
+          }
+          if (cases.childElementCount) host.append(cases);
+        } else if (wf && type === "State") {
+          lane("Entry", host, n === here().node ? "No entry activity" : "");
+          if (n.getAttribute("IsFinal")?.toLowerCase() !== "true")
+            lane("Exit", host, n === here().node ? "No exit activity" : "");
+          lane("Transitions");
+        } else if (wf && type === "Transition") {
+          lane("Trigger");
+          field("Condition");
+          lane("Action");
+          const dest = target(n, "To", here().m);
+          if (dest) {
+            section(host, "Destination").append(btn(label(dest), () => drill(dest), "destination"));
+            used.add(n.getAttributeNode("To"));
+            used.add(property(n, "To"));
+          }
+        } else if (wf && ["While", "DoWhile"].includes(type)) {
+          if (type === "While") field("Condition");
+          const implicitBody = children.filter(c => !c.localName.includes("."));
+          if (implicitBody.length) {
+            const group = section(host, "Body");
+            for (const c of implicitBody) { renderChild(c, group); used.add(c); }
+          }
+          lane("Body");
+          if (type === "DoWhile") field("Condition");
+        } else if (/^ForEach|^ParallelForEach/.test(type)) {
+          const collection = ["Values", "DataTable", "Items", "Collection"].find(p => fieldText(n, p));
+          if (collection) {
+            const body = property(n, "Body"), param = body && delegateArgument(body);
+            dataRow(host, "For each", (param ? param + " in " : "") + fieldText(n, collection));
+            used.add(n.getAttributeNode(collection));
+            used.add(property(n, collection));
+          }
+          lane("Body");
+        } else if (wf && type === "Parallel") {
+          const lanes = el("div", null, "case-list");
+          for (const c of children) {
+            const members = c.localName === "Parallel.Branches" ? visible(c) : !c.localName.includes(".") ? [c] : [];
+            for (const child of members) renderChild(child, section(lanes, "Branch"));
+            if (members.length) used.add(c);
+          }
+          if (lanes.childElementCount) host.append(lanes);
+          field("CompletionCondition");
+        } else if (type === "InvokeWorkflowFile") {
+          field("WorkflowFileName", host, "Workflow file");
+        } else if (type === "LogMessage") {
+          field("Level");
+          field("Message");
+        } else if (type === "ReadRange" || type === "WriteRange") {
+          for (const name of ["WorkbookPath", "SheetName", "Range", "StartingCell", "DataTable"]) {
+            if (!/^\{[\w.-]+:Null\}$/.test(fieldText(n, name) || "")) field(name);
+          }
+        }
+        return used;
+      }
       function renderContents(n, host) {
         const type = n.localName;
         const hidden = [];
         const children = visible(n);
+        const annotation = attrs(n).find(a => a.localName === "Annotation.AnnotationText");
+        if (annotation?.value.trim()) {
+          const note = el("details", null, "activity-note");
+          note.append(el("summary", "Annotation"), el("p", annotation.value));
+          note.open = viewValue(n, here().m, "IsAnnotationDocked").toLowerCase() === "true";
+          host.append(note);
+        }
         if (n.localName === "InvokeWorkflowFile" && n === here().node)
           host.append(
             mappingButton(n),
             btn("Open invoked workflow", () => openInvoke(n), "destination"),
           );
-        const iterand = /^ForEach/.test(type)
-          ? ["Values", "DataTable", "Items", "Collection"].find((p) =>
-              propValue(n, p),
-            )
-          : null;
-        if (iterand) {
-          const param =
-            property(n, "Body") && delegateArgument(property(n, "Body"));
-          dataRow(
-            host,
-            "For each",
-            (param ? param + " in " : "") + propValue(n, iterand),
-          );
-        }
+        const used = designerContent(n, host, children);
         for (const a of attrs(n)) {
-          if (a.localName === "DisplayName" || a.localName === iterand)
+          if (a.localName === "DisplayName" || a === annotation || used.has(a))
             continue;
           if (
             a.localName.includes("Annotation") ||
             /^\{[^}]*:Null\}$/.test(a.value) ||
             (a.namespaceURI === X &&
-              ["Name", "TypeArguments"].includes(a.localName))
+              ["Name", "TypeArguments", "Key"].includes(a.localName))
           ) {
             hidden.push(a);
             continue;
@@ -2243,17 +2522,8 @@ header strong::before {
         }
         if (ownText(n)) dataRow(host, "Value", ownText(n));
         for (const c of children) {
-          if (
-            type === "FlowSwitch" &&
-            c.hasAttributeNS(X, "Key") &&
-            !c.localName.includes(".")
-          ) {
-            const dest = resolveRef(c, here().m);
-            const group = section(host, "Case " + xattr(c, "Key"));
-            if (dest)
-              group.append(btn(label(dest), () => drill(dest), "destination"));
-            else group.append(referenceLink(c));
-          } else if (c.localName.includes(".")) renderProperty(n, c, host);
+          if (used.has(c)) continue;
+          if (c.localName.includes(".")) renderProperty(n, c, host);
           else renderChild(c, host);
         }
         if (hidden.length) {
@@ -2275,14 +2545,13 @@ header strong::before {
           host.append(d);
         }
       }
-      function foldAll(expand) {
+      function foldAll(mode) {
         for (const block of $("content").querySelectorAll(".block")) {
           if (block.firstElementChild.querySelector(".disclosure").hidden)
             continue;
+          const n = activityNodes.get(block);
+          const expand = mode === "saved" ? viewValue(n, here().m, "IsExpanded").toLowerCase() !== "false" : mode;
           setExpanded(block, expand);
-        }
-        for (const [n, b] of buttons) {
-          if (!b.closest(".block")) continue;
           if (expand) here().folded.delete(n);
           else here().folded.add(n);
         }
@@ -2291,6 +2560,18 @@ header strong::before {
         const controls = el("div", null, "canvas-tools");
         container.append(controls);
         if (n !== here().m.body) {
+          // XAML sometimes serializes a destination inside the preceding
+          // transition. Its designer parent is the graph, not that transition.
+          let parent = nodeType(n) ? containingGraph(n) : n.parentElement;
+          while (parent && (parent.localName.includes(".") ||
+            (parent.namespaceURI === WF && ["ActivityAction", "ActivityFunc"].includes(parent.localName)))) {
+            parent = parent.parentElement;
+          }
+          if (parent && parent !== here().m.root && parent !== here().m.body) {
+            const openParent = btn("View parent", () => entry(here().path, parent, here().m));
+            openParent.title = label(parent);
+            controls.append(openParent);
+          }
           controls.append(btn("Workflow root", () => entry(here().path, here().m.body, here().m)));
         }
         if (diagram(n)) {
@@ -2320,6 +2601,7 @@ header strong::before {
             const zoom = el("select", null, "diagram-zoom");
             zoom.setAttribute("aria-label", "Diagram zoom");
             for (const [value, text] of [
+              ["readable", "Reading size"],
               ["fit", "Fit diagram"],
               ["0.75", "75%"],
               ["1", "100%"],
@@ -2327,21 +2609,20 @@ header strong::before {
               ["1.5", "150%"],
             ])
               zoom.append(new Option(text, value));
-            zoom.value = here().zoom || "fit";
+            zoom.value = here().zoom || "readable";
             const applyZoom = () => {
               const room = Math.max(
                 280,
-                $("main").getBoundingClientRect().bottom - wrap.getBoundingClientRect().top - 28,
+                $("main").getBoundingClientRect().bottom - wrap.getBoundingClientRect().top - $("main").scrollTop - 28,
               );
               const scale = Math.min(
                 1,
                 (wrap.clientWidth - 4) / parseFloat(board.style.width),
-                room / parseFloat(board.style.height),
+                (room - 4) / parseFloat(board.style.height),
               );
-              board.style.zoom =
-                zoom.value === "fit"
-                  ? Math.max(0.24, scale)
-                  : Number(zoom.value);
+              wrap.style.maxHeight = room + "px";
+              board.style.zoom = zoom.value === "fit" ? Math.max(0.001, scale) :
+                zoom.value === "readable" ? Math.max(0.9, scale) : Number(zoom.value);
             };
             zoom.onchange = () => {
               here().zoom = zoom.value;
@@ -2361,6 +2642,9 @@ header strong::before {
           btn("Expand all", () => foldAll(true)),
           btn("Collapse all", () => foldAll(false)),
         );
+        const savedFolds = btn("Use saved folds", () => foldAll("saved"));
+        savedFolds.title = "Use expanded and collapsed activities saved in the XAML";
+        controls.append(savedFolds);
         const stack = el("div", null, "stack");
         container.append(stack);
         if (diagram(n)) {
