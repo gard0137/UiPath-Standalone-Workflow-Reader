@@ -1170,6 +1170,13 @@ header strong::before {
       .search-result mark, .search-hit { background-color: #fff0bb; color: #292514; }
       #variables-body tr.search-hit td { background: #fff0bb; }
       .search-more { margin: 8px 0; }
+      .search-file { border: 0; padding: 0; margin: 8px 0; }
+      .search-file > summary { cursor: pointer; padding: 4px 0; }
+      .search-file > summary h3 { display: inline; margin: 0; }
+      .file-match-count { color: #606060; font-size: 11px; margin-left: 5px; }
+      .declaration-link { border: 0; padding: 0; background: transparent; text-align: left; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+      #usage-heading { margin-bottom: 7px; overflow-wrap: anywhere; }
+      #usage-heading strong, #usage-heading small { display: block; margin-top: 4px; }
     </style>
   </head>
   <body>
@@ -1197,6 +1204,11 @@ header strong::before {
           <input id="filter" aria-label="Filter workflow files" placeholder="Filter workflows" disabled />
           <div id="explorer"><p class="muted">No project open</p></div>
           <div id="project-search" hidden>
+            <div id="usage-heading" hidden>
+              <button id="leave-usages">Back to search</button>
+              <strong id="usage-title"></strong>
+              <small id="usage-location"></small>
+            </div>
             <input type="search" id="project-query" aria-label="Search across project workflows" placeholder="Search all workflows" autocomplete="off" />
             <select id="search-kind" aria-label="Search result type">
               <option value="">All result types</option>
@@ -1866,10 +1878,10 @@ header strong::before {
           match = s.match(/^\[\s*"([^"]+)"\s*\]$/);
         return match ? match[1] : s;
       };
-      function invokePath(n) {
-        const v = normalizeLiteral(propValue(n, "WorkflowFileName"));
+      function invokePath(n, callerPath = here().path) {
+        const v = normalizeLiteral(fieldText(n, "WorkflowFileName") ?? propValue(n, "WorkflowFileName"));
         if (!v || v.startsWith("[") || v.startsWith("{")) return null;
-        const dir = here().path.split("/").slice(0, -1).join("/");
+        const dir = callerPath.split("/").slice(0, -1).join("/");
         return filePath(v) || filePath(dir + "/" + v);
       }
       function openInvoke(n) {
@@ -2022,7 +2034,7 @@ header strong::before {
         }
         return table;
       }
-      function workflowArguments(root, structured = tree) {
+      function workflowArguments(root, structured = tree, defaults) {
         const members = elements(root).find(c => c.namespaceURI === X && c.localName === "Members");
         const className = xattr(root, "Class")?.split(".").pop();
         const rows = [];
@@ -2035,24 +2047,30 @@ header strong::before {
           const propertyName = className + "." + name;
           const attribute = Array.from(root.attributes).find(a => a.localName === propertyName);
           const defaultNode = elements(root).find(c => c.localName === propertyName) || property(member, "Default");
+          defaults?.set(name, defaultNode);
           const value = attribute?.value ?? member.getAttribute("Default") ?? savedArgumentValue(defaultNode, structured);
           rows.push([name, argumentDirections.get(match[1]), match[2] || "—", value]);
         }
         return rows;
       }
-      function showInvokeArguments(n) {
+      function invokeBindings(n) {
         const wrapper = property(n, "Arguments");
-        const rows = [];
+        const bindings = [];
         function readBinding(child) {
           const name = xattr(child, "Key");
           if (name !== null) {
-            rows.push([name, argumentDirections.get(child.localName) || "Unspecified",
-              xattr(child, "TypeArguments") || "—", savedArgumentValue(child)]);
+            bindings.push(child);
           } else if (child.localName === "Dictionary") {
             visible(child).forEach(readBinding);
           }
         }
         if (wrapper) visible(wrapper).forEach(readBinding);
+        return bindings;
+      }
+      function showInvokeArguments(n) {
+        const wrapper = property(n, "Arguments");
+        const rows = invokeBindings(n).map(child => [xattr(child, "Key"),
+          argumentDirections.get(child.localName) || "Unspecified", xattr(child, "TypeArguments") || "—", savedArgumentValue(child)]);
         const host = $("mapping-values");
         host.replaceChildren();
         if (rows.length) host.append(dataTable("Caller argument bindings",
@@ -2069,12 +2087,18 @@ header strong::before {
       function mappingButton(n) {
         return btn("View arguments", () => showInvokeArguments(n), "open-target mapping-button");
       }
+      function declarationLink(frame, name, declaration) {
+        const link = btn(name, () => findUsages(frame, name, declaration), "declaration-link");
+        link.title = "Find usages of " + name;
+        return link;
+      }
       function renderDataPanel() {
         const body = $("variables-body");
         if (body.hidden) return;
         const frame = here();
         if ($("arguments-tab").getAttribute("aria-selected") === "true") {
           const rows = frame ? workflowArguments(frame.m.root) : [];
+          for (const row of rows) row[0] = declarationLink(frame, row[0], null);
           body.replaceChildren(rows.length ? dataTable("Workflow arguments", ["Name", "Direction", "Type", "Default"], rows) :
             el("p", frame ? "This workflow has no declared arguments." : "Open a workflow to view its arguments.", "muted"));
           return;
@@ -2107,7 +2131,7 @@ header strong::before {
         }
         const values = rows.map(({declaration, owner}) => {
           const type = xattr(declaration, "TypeArguments") || declaration.getAttribute("Type");
-          return [label(declaration), type || "—", label(owner), variableDefault(declaration)];
+          return [declarationLink(frame, label(declaration), declaration), type || "—", label(owner), variableDefault(declaration)];
         });
         const table = dataTable("Workflow variable declarations", ["Name", "Type", "Scope", "Default"], values);
         rows.forEach(({declaration}, i) => variableRows.set(declaration, table.tBodies[0].rows[i]));
@@ -2995,18 +3019,25 @@ header strong::before {
         }
       }
       const variableRows = new WeakMap();
+      const foldedSearchFiles = new Set();
       let searchIndex, searchTimer, searchVersion = 0;
+      function usageMode(active) {
+        $("usage-heading").hidden = !active;
+        $("project-query").hidden = $("search-kind").hidden = active;
+      }
       function setSearchMode(searching) {
         $("project-search").hidden = !searching;
         $("filter").hidden = $("explorer").hidden = searching;
         $("search-mode").setAttribute("aria-pressed", String(searching));
         $("browse-mode").setAttribute("aria-pressed", String(!searching));
-        if (searching) $("project-query").focus();
+        if (searching) ($("usage-heading").hidden ? $("project-query") : $("leave-usages")).focus();
       }
       function resetProjectSearch() {
         clearTimeout(searchTimer);
         ++searchVersion;
         searchIndex = null;
+        foldedSearchFiles.clear();
+        usageMode(false);
         $("search-mode").disabled = !project.size;
         $("project-query").value = "";
         $("search-kind").value = "";
@@ -3014,7 +3045,169 @@ header strong::before {
         $("search-status").textContent = "Find an activity, variable, argument, or expression.";
         setSearchMode(false);
       }
+      function expressionNode(wrapper) {
+        return wrapper && Array.from(wrapper.getElementsByTagName("*")).find(n =>
+          /^(VisualBasic|CSharp)(Value|Reference)$/.test(n.localName));
+      }
+      // Return the source offset of a free identifier in a saved expression.
+      // String contents are skipped, except for code inside interpolation braces.
+      function identifierOffset(text, name, csharp, start, end) {
+        const identifier = /[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{N}\p{M}\p{Pc}]*/uy;
+        const wanted = csharp ? name : name.toLowerCase();
+        let pos = start, found = -1;
+        function quoted(quote, interpolated, verbatim) {
+          pos++;
+          while (pos < end && found < 0) {
+            const c = text[pos++];
+            if (c === quote) {
+              if (verbatim && text[pos] === quote) pos++;
+              else return;
+            } else if (c === "\\" && !verbatim) pos++;
+            else if (interpolated && c === "{") {
+              if (text[pos] === "{") pos++;
+              else code(true);
+            }
+          }
+        }
+        function code(inHole) {
+          let depth = 0, member = false;
+          while (pos < end && found < 0) {
+            const c = text[pos], next = text[pos + 1];
+            if (/\s/.test(c)) { pos++; continue; }
+            if ((!csharp && c === "'") || (csharp && c === "/" && next === "/")) {
+              while (pos < end && !/[\r\n]/.test(text[pos])) pos++;
+              continue;
+            }
+            if (csharp && c === "/" && next === "*") {
+              const stop = text.indexOf("*/", pos + 2);
+              pos = stop < 0 ? end : stop + 2;
+              continue;
+            }
+            const prefix = text.slice(pos, pos + 3);
+            if (prefix.startsWith('$"') || (csharp && (prefix === '$@"' || prefix === '@$"'))) {
+              const verbatim = !csharp || next !== '"';
+              pos += next === '"' ? 1 : 2;
+              quoted('"', true, verbatim);
+            } else if (c === '"' || (csharp && c === "'")) quoted(c, false, !csharp);
+            else if (csharp && c === "@" && next === '"') { pos++; quoted('"', false, true); }
+            else if (inHole && c === "}" && !depth) { pos++; return; }
+            else {
+              if (!csharp && c === "[") {
+                identifier.lastIndex = pos + 1;
+                const escaped = identifier.exec(text);
+                if (escaped && text[identifier.lastIndex] === "]") {
+                  if (!member && escaped[0].toLowerCase() === wanted) found = pos + 1;
+                  pos = identifier.lastIndex + 1;
+                  member = false;
+                  continue;
+                }
+              }
+              if (csharp && c === ":" && next === ":") { member = true; pos += 2; continue; }
+              if (csharp && c === "@") pos++;
+              identifier.lastIndex = pos;
+              const token = identifier.exec(text);
+              if (token) {
+                if (!csharp && !member && token[0].toLowerCase() === "rem" && /\s/.test(text[identifier.lastIndex] || "")) {
+                  while (pos < end && !/[\r\n]/.test(text[pos])) pos++;
+                  continue;
+                }
+                if (!member && (csharp ? token[0] : token[0].toLowerCase()) === wanted) found = pos;
+                pos = identifier.lastIndex;
+              } else {
+                if (c === "{") depth++;
+                if (c === "}") depth--;
+                pos++;
+              }
+              member = c === "." || (!csharp && c === "!");
+              continue;
+            }
+            member = false;
+          }
+        }
+        code(false);
+        return found;
+      }
+      function usageOffset(hit, name, csharp) {
+        if (hit.literal) return -1;
+        const value = hit.value, trimmed = value.trim();
+        if (hit.raw) return identifierOffset(value, name, csharp, 0, value.length);
+        if (trimmed.startsWith("[") && trimmed.endsWith("]"))
+          return identifierOffset(value, name, csharp, value.indexOf("[") + 1, value.lastIndexOf("]"));
+        if (/selector/i.test(hit.name)) {
+          for (const slot of value.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)) {
+            const start = slot.index + slot[0].indexOf(slot[1]);
+            const at = identifierOffset(value, name, csharp, start, start + slot[1].length);
+            if (at >= 0) return at;
+          }
+        }
+        return -1;
+      }
+      function localUsages(file, name, declaration) {
+        const editor = Array.from(file.model.root.attributes).find(a => a.localName.endsWith(".ExpressionActivityEditor"))?.value;
+        const csharp = /c#|csharp/i.test(editor || projectLanguage || "") ||
+          (!editor && !projectLanguage && !!file.model.root.querySelector("*|CSharpValue, *|CSharpReference"));
+        const sameName = text => csharp ? text === name : text.toLowerCase() === name.toLowerCase();
+        const scopes = new Map();
+        for (const hit of file.items) {
+          if (hit.kind !== "Variable" || !sameName(hit.name)) continue;
+          if (hit.declaration) scopes.set(hit.node, hit.declaration);
+          if (hit.parameter) scopes.set(hit.parameter.parentElement.parentElement, hit.parameter);
+        }
+        const matches = [];
+        for (const hit of file.items) {
+          if (hit.kind !== "Expression") continue;
+          if (hit.variableRef) {
+            if (hit.variableRef === declaration) matches.push({file, hit});
+            continue;
+          }
+          const langNode = hit.raw?.localName || hit.source?.localName || "";
+          const cs = langNode.startsWith("CSharp") || (!langNode.startsWith("VisualBasic") && csharp);
+          const at = usageOffset(hit, name, cs);
+          if (at < 0) continue;
+          let binding = null;
+          for (let n = hit.source || hit.node; n; n = nodeType(n) ? containingGraph(n) : n.parentElement) {
+            if (scopes.has(n)) { binding = scopes.get(n); break; }
+          }
+          if (binding === declaration) matches.push({file, hit: {...hit, matchAt: at}});
+        }
+        return matches;
+      }
+      async function findUsages(frame, name, declaration) {
+        clearTimeout(searchTimer);
+        const version = ++searchVersion;
+        if ($("project-pane").hidden) document.querySelector('[aria-controls="project-pane"].panel-toggle').click();
+        usageMode(true);
+        setSearchMode(true);
+        $("usage-title").textContent = "Usages of " + name;
+        const scope = declaration && frame.m.variables.find(item => item.declaration === declaration)?.owner;
+        $("usage-location").textContent = scope ? frame.path + " · " + label(scope) : frame.path;
+        $("search-status").textContent = "Finding usages…";
+        $("search-results").replaceChildren();
+        if (declaration) {
+          const file = {path: frame.path, model: frame.m, items: searchableItems(frame.m)};
+          renderSearchMatches(localUsages(file, name, declaration), name.toLowerCase(), [], true);
+          return;
+        }
+        searchIndex ??= indexSearchFiles(project);
+        const {files, skipped} = await searchIndex;
+        if (version !== searchVersion) return;
+        const matches = [];
+        for (const file of files) {
+          if (file.path === frame.path) matches.push(...localUsages(file, name, declaration));
+          for (const activity of file.items) {
+            if (activity.kind !== "Activity" || activity.node.localName !== "InvokeWorkflowFile" ||
+                invokePath(activity.node, file.path) !== frame.path) continue;
+            for (const binding of invokeBindings(activity.node)) {
+              if (xattr(binding, "Key") !== name) continue;
+              matches.push({file, hit: {kind: "Expression", node: activity.node, name, value: savedArgumentValue(binding, n => n.textContent.trim()),
+                context: "Caller binding"}});
+            }
+          }
+        }
+        renderSearchMatches(matches, name.toLowerCase(), skipped, true);
+      }
       function searchableItems(m) {
+        if (m.searchItems) return m.searchItems;
         const items = [];
         function defaultText(n) {
           return [...attrs(n).filter(a => a.namespaceURI !== X).map(a => a.value),
@@ -3028,11 +3221,14 @@ header strong::before {
           const name = label(declaration);
           add("Variable", owner, name, "", {declaration});
           const value = variableDefault(declaration, defaultText);
-          if (value && value !== "—") add("Expression", owner, name + " default", value, {declaration});
+          if (value && value !== "—") add("Expression", owner, name + " default", value, {declaration, source: declaration,
+            raw: expressionNode(property(declaration, "Default"))});
         }
-        for (const [name, , , value] of workflowArguments(m.root, defaultText)) {
+        const argumentDefaults = new Map();
+        for (const [name, , , value] of workflowArguments(m.root, defaultText, argumentDefaults)) {
           add("Argument", m.body, name, "", {argument: name});
-          if (value && value !== "—") add("Expression", m.body, name + " default", value, {argument: name});
+          if (value && value !== "—") add("Expression", m.body, name + " default", value, {argument: name,
+            raw: expressionNode(argumentDefaults.get(name)), source: m.root});
         }
         function walk(n, owner, field) {
           const type = n.localName;
@@ -3051,20 +3247,29 @@ header strong::before {
             field = "";
           }
           if (!owner) return;
+          if (n.namespaceURI === WF && /^(VariableValue|VariableReference)$/.test(type)) {
+            const ref = target(n, "Variable", m);
+            if (ref?.localName === "Variable") add("Expression", owner, "Variable", label(ref), {variableRef: ref});
+          }
           const binding = xattr(n, "Key");
           if (binding !== null) field = binding;
-          if (delegate && n.hasAttribute("Name")) add("Variable", owner, n.getAttribute("Name"), "", {context: "Parameter · " + label(owner)});
+          if (delegate && n.hasAttribute("Name")) add("Variable", owner, n.getAttribute("Name"), "", {parameter: n, context: "Parameter · " + label(owner)});
           for (const a of attrs(n)) {
             if (a.namespaceURI === X || !a.value || ["DisplayName", "Name"].includes(a.localName) ||
                 /^\{[\w.-]+:(?:Null\}|Reference\s)/.test(a.value)) continue;
             const name = wrapper && ["ExpressionText", "Value"].includes(a.localName) ? field || "Value" : readable(a.localName);
-            add("Expression", owner, name, a.value);
+            add("Expression", owner, name, a.value, {source: n,
+              raw: a.localName === "ExpressionText" || (a.localName === "Variable" && /^(VariableValue|VariableReference)$/.test(type)),
+              literal: type === "Literal" || n.namespaceURI === X || a.localName.includes("Annotation")});
           }
           const text = ownText(n);
-          if (text) add("Expression", owner, field || "Value", text);
+          if (text) add("Expression", owner, field || "Value", text, {source: n,
+            raw: /^(VisualBasic|CSharp)(Value|Reference)$/.test(type),
+            literal: type === "Literal" || n.namespaceURI === X});
           for (const child of visible(n)) walk(child, owner, field);
         }
         walk(m.body, null, "");
+        m.searchItems = items;
         return items;
       }
       async function indexSearchFiles(current) {
@@ -3080,8 +3285,7 @@ header strong::before {
         }
         return {files, skipped};
       }
-      function markedText(value, term, excerpt = false) {
-        const at = value.toLowerCase().indexOf(term);
+      function markedText(value, term, excerpt = false, at = value.toLowerCase().indexOf(term)) {
         const start = excerpt ? Math.max(0, at - 35) : 0;
         const end = excerpt ? Math.min(value.length, Math.max(85, at + term.length + 45)) : value.length;
         const span = el("span");
@@ -3114,12 +3318,12 @@ header strong::before {
           !r.closest("article") && r.querySelector("code")?.textContent === hit.value &&
           r.firstElementChild.textContent.replace(/^Assign to$/i, "To").toLowerCase() === hit.name.toLowerCase());
         if (field && field.getClientRects().length) {
-          field.querySelector("code").replaceChildren(markedText(hit.value, term));
+          field.querySelector("code").replaceChildren(markedText(hit.value, term, false, hit.matchAt));
           field.scrollIntoView({block: "nearest"});
         } else {
           const summary = el("div", null, "data-row");
           const code = el("code");
-          code.append(markedText(hit.value, term));
+          code.append(markedText(hit.value, term, false, hit.matchAt));
           summary.append(el("span", hit.name, "data-label"), code);
           heading.after(summary);
         }
@@ -3137,48 +3341,84 @@ header strong::before {
             if (words.some(word => word.toLowerCase().includes(term))) matches.push({file, hit});
           }
         }
+        renderSearchMatches(matches, term, skipped, false);
+      }
+      function renderSearchMatches(matches, term, skipped, usages) {
         const host = $("search-results");
-        const fileCount = new Set(matches.map(match => match.file)).size;
-        $("search-status").textContent = (matches.length === 1 ? "1 match" : matches.length + " matches") +
-          (fileCount ? " in " + fileCount + (fileCount === 1 ? " workflow" : " workflows") : "") +
-          (skipped.length ? ". Could not search " + skipped.join(", ") : "");
-        let shown = 0, lastFile;
-        function showMore() {
-          const end = Math.min(shown + 60, matches.length);
-          for (; shown < end; shown++) {
-            const {file, hit} = matches[shown];
-            if (file !== lastFile) host.append(el("h3", file.path));
-            lastFile = file;
-            const result = btn("", () => {
-              host.querySelector('[aria-current="true"]')?.removeAttribute("aria-current");
-              result.setAttribute("aria-current", "true");
-              openSearchResult(file, hit, term);
-            }, "search-result");
-            const name = el("strong");
-            name.append(markedText(hit.name, term));
-            const context = hit.kind === "Activity" ? [readable(hit.node.localName), hit.context].filter(Boolean).join(" · ") :
-              hit.kind + " · " + (hit.context || label(hit.node));
-            result.append(name, el("span", context, "result-context"));
-            if (hit.value) {
-              const code = el("code");
-              code.append(markedText(hit.value, term, true));
-              result.append(code);
-            }
-            host.append(result);
-          }
-          if (shown < matches.length) {
-            const more = btn("Show more results", () => { more.remove(); showMore(); }, "search-more");
-            host.append(more);
-          }
+        host.replaceChildren();
+        const groups = new Map();
+        for (const {file, hit} of matches) {
+          if (!groups.has(file)) groups.set(file, []);
+          groups.get(file).push(hit);
         }
-        showMore();
+        const countLabel = usages ? (matches.length === 1 ? " usage" : " usages") : (matches.length === 1 ? " match" : " matches");
+        $("search-status").textContent = matches.length + countLabel +
+          (groups.size ? " in " + groups.size + (groups.size === 1 ? " workflow" : " workflows") : "") +
+          (skipped.length ? ". Could not search " + skipped.join(", ") : "");
+        const foldFiles = btn("", () => {
+          const expand = !host.querySelector("details[open]");
+          for (const group of host.querySelectorAll(".search-file")) group.open = expand;
+          updateFoldLabel();
+        });
+        function updateFoldLabel() {
+          foldFiles.textContent = host.querySelector("details[open]") ? "Collapse files" : "Expand files";
+        }
+        if (groups.size > 1) host.append(foldFiles);
+        function resultButton(file, hit) {
+          const result = btn("", () => {
+            host.querySelector('[aria-current="true"]')?.removeAttribute("aria-current");
+            result.setAttribute("aria-current", "true");
+            openSearchResult(file, hit, term);
+          }, "search-result");
+          const name = el("strong");
+          name.append(markedText(usages ? label(hit.node) : hit.name, term));
+          let context;
+          if (usages) context = [hit.context, hit.name].filter(Boolean).join(" · ");
+          else if (hit.kind === "Activity") context = [readable(hit.node.localName), hit.context].filter(Boolean).join(" · ");
+          else context = hit.kind + " · " + (hit.context || label(hit.node));
+          result.append(name, el("span", context, "result-context"));
+          if (hit.value) {
+            const code = el("code");
+            code.append(markedText(hit.value, term, true, hit.matchAt));
+            result.append(code);
+          }
+          return result;
+        }
+        for (const [file, hits] of groups) {
+          const group = el("details", null, "search-file");
+          const summary = el("summary");
+          summary.append(el("h3", file.path), el("span", hits.length, "file-match-count"));
+          const list = el("div");
+          group.append(summary, list);
+          let shown = 0;
+          function showMore() {
+            const end = Math.min(shown + 60, hits.length);
+            for (; shown < end; shown++) list.append(resultButton(file, hits[shown]));
+            if (shown < hits.length) {
+              const more = btn("Show more results", () => { more.remove(); showMore(); }, "search-more");
+              list.append(more);
+            }
+          }
+          group.open = !foldedSearchFiles.has(file.path);
+          if (group.open) showMore();
+          group.ontoggle = () => {
+            if (!group.isConnected) return;
+            if (group.open) {
+              foldedSearchFiles.delete(file.path);
+              if (!shown) showMore();
+            } else foldedSearchFiles.add(file.path);
+            updateFoldLabel();
+          };
+          host.append(group);
+        }
+        updateFoldLabel();
       }
       $("search-mode").onclick = () => setSearchMode(true);
       $("browse-mode").onclick = () => setSearchMode(false);
       $("project-query").onkeydown = event => {
         if (event.key === "Enter") {
           event.preventDefault();
-          $("search-results").querySelector(".search-result")?.click();
+          $("search-results").querySelector("details[open] .search-result")?.click();
         } else if (event.key === "Escape") {
           event.preventDefault();
           setSearchMode(false);
@@ -3186,6 +3426,7 @@ header strong::before {
         }
       };
       function updateSearch() {
+        usageMode(false);
         const term = $("project-query").value.trim().toLowerCase();
         const kind = $("search-kind").value;
         const version = ++searchVersion;
@@ -3196,11 +3437,13 @@ header strong::before {
       }
       $("project-query").oninput = updateSearch;
       $("search-kind").onchange = updateSearch;
+      $("leave-usages").onclick = () => { updateSearch(); $("project-query").focus(); };
       document.addEventListener("keydown", event => {
         if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.key.toLowerCase() !== "f" ||
             $("search-mode").disabled || document.querySelector("dialog[open]")) return;
         event.preventDefault();
         if ($("project-pane").hidden) document.querySelector('[aria-controls="project-pane"].panel-toggle').click();
+        if (!$("usage-heading").hidden) updateSearch();
         setSearchMode(true);
         $("project-query").select();
       });
@@ -3271,7 +3514,7 @@ header strong::before {
       function catalogItem(snapshot, signature) {
         const paths = snapshot.files.map(item => item.path);
         const name = snapshot.name === "Workflow files" ? paths[0] + (paths.length > 1 ? " and " + (paths.length - 1) + " more" : "") : snapshot.name;
-        return {id: snapshot.id, name, folder: snapshot.name, manifestId: snapshot.manifestId,
+        return {id: snapshot.id, name, folder: snapshot.name, manifestId: snapshot.manifestId, expressionLanguage: snapshot.expressionLanguage,
           signature, count: paths.length, lastOpened: Date.now()};
       }
       function markRecent(catalog, item) {
@@ -3334,7 +3577,17 @@ header strong::before {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(saveNavigation, 180);
       }
-      function installProject(index, name, main) {
+      let projectLanguage = "";
+      let previewingSample = false;
+      function installProject(index, name, main, language = "") {
+        if (previewingSample) {
+          // A reload should now resume the project the visitor chose.
+          const url = new URL(location.href);
+          url.searchParams.delete("demo");
+          history.replaceState(null, "", url);
+          previewingSample = false;
+        }
+        projectLanguage = language;
         project = index;
         projectName = name;
         closedFolders = new Set();
@@ -3392,7 +3645,7 @@ header strong::before {
             if (gen !== generation) return;
           }
           saveNavigation();
-          installProject(index, snapshot.name, snapshot.main);
+          installProject(index, snapshot.name, snapshot.main, snapshot.expressionLanguage);
           models = restoredModels;
           snapshotId = snapshot.id;
           $("forget-session").hidden = false;
@@ -3451,13 +3704,14 @@ header strong::before {
           });
         }
         const json = files.find((f) => rel(f).toLowerCase() === "project.json");
-        let main = "", manifestId = "",
+        let main = "", manifestId = "", expressionLanguage = "",
           warning = "";
         if (json) {
           try {
             const manifest = JSON.parse(await readFile(json));
             if (typeof manifest.main === "string") main = manifest.main;
             if (typeof manifest.projectId === "string") manifestId = manifest.projectId;
+            if (typeof manifest.expressionLanguage === "string") expressionLanguage = manifest.expressionLanguage;
           } catch {
             warning =
               "Could not read project.json. Choose a workflow in Project explorer.";
@@ -3465,7 +3719,7 @@ header strong::before {
         }
         if (gen !== generation) return;
         const name = files.find(f => f.webkitRelativePath)?.webkitRelativePath.split("/")[0] || "Workflow files";
-        const snapshot = {id: crypto.randomUUID(), name, main, manifestId, files: []};
+        const snapshot = {id: crypto.randomUUID(), name, main, manifestId, expressionLanguage, files: []};
         let replacedId = null;
         try {
           await ensureCatalog();
@@ -3482,6 +3736,10 @@ header strong::before {
             if (same) {
               snapshot.id = same.id;
               if (manifestId) same.manifestId = manifestId;
+              if (expressionLanguage && same.expressionLanguage !== expressionLanguage) {
+                same.expressionLanguage = expressionLanguage;
+                store.put(snapshot, projectKey(snapshot.id));
+              }
               markRecent(catalog, same);
               return;
             }
@@ -3502,7 +3760,7 @@ header strong::before {
           saveNavigation();
           snapshotId = null;
           $("forget-session").hidden = true;
-          installProject(index, name, main);
+          installProject(index, name, main, expressionLanguage);
           await openWorkflow(activeMain || filePath("Main.xaml") || workflows.map(rel)[0]);
           warning = [warning, "The project is open for this visit, but the browser could not save its local copy."].filter(Boolean).join(" ");
         }
@@ -3731,7 +3989,7 @@ header strong::before {
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) saveNavigation();
       });
-      $("demo").onclick = () => {
+      function exampleFiles() {
         const ns =
           ' xmlns="' +
           WF +
@@ -3746,12 +4004,21 @@ header strong::before {
           "<Activity" +
           ns +
           '><x:Members><x:Property Name="in_Amount" Type="InArgument(x:Decimal)"/></x:Members><Flowchart DisplayName="Review steps" StartNode="{x:Reference amount}"><FlowDecision x:Name="amount" DisplayName="Requires approval?" Condition="[in_Amount &gt; 1000]" True="{x:Reference manual}" False="{x:Reference auto}"/><FlowStep x:Name="manual"><Sequence DisplayName="Request approval"><ui:LogMessage DisplayName="Record manual review" Message="[&quot;Approval required&quot;]"/></Sequence></FlowStep><FlowStep x:Name="auto"><ui:LogMessage DisplayName="Record automatic approval" Message="[&quot;Approved&quot;]"/></FlowStep></Flowchart></Activity>';
-        loadFiles([
+        return [
           new File([main], "Main.xaml"),
           new File([review], "Review.xaml"),
-        ]);
-      };
-      restoreProject();
+        ];
+      }
+      $("demo").onclick = () => loadFiles(exampleFiles());
+      if (new URLSearchParams(location.search).get("demo") === "invoice") {
+        // Keep the public example out of Recent projects and start at its first state.
+        const sample = new Map(exampleFiles().map(file => [key(file.name), {path: file.name, file}]));
+        installProject(sample, "Invoice review", "Main.xaml");
+        previewingSample = true;
+        openWorkflow(activeMain);
+      } else {
+        restoreProject();
+      }
     </script>
   </body>
 </html>

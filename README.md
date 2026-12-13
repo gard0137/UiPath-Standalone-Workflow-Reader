@@ -2,7 +2,11 @@
 
 A single-file, read-only viewer for UiPath XAML projects. Use it to trace automation logic, inspect expressions, and review arguments before rebuilding a workflow in Automation Anywhere. It runs locally in a browser using built-in browser APIs and requires no UiPath installation, license, or third-party libraries.
 
-![REFramework’s four-state diagram with Initialization selected and its outgoing transitions visible in Properties](docs/screenshots/state-machine.png)
+**[Try the live demo on GitHub Pages](https://gard0137.github.io/UiPath-Workflow-Reader/Workflow%20Reader.html?demo=invoice)**
+
+The demo opens a sample invoice workflow. Double-click **Check invoice**, then choose **Open workflow** to follow the call into `Review.xaml` and inspect the approval decision. You can try it without downloading the reader or supplying any files.
+
+[![REFramework’s four-state diagram with Initialization selected. Open the interactive invoice demo.](docs/screenshots/state-machine.png)](https://gard0137.github.io/UiPath-Workflow-Reader/Workflow%20Reader.html?demo=invoice)
 
 ## Open a project
 
@@ -13,6 +17,8 @@ A single-file, read-only viewer for UiPath XAML projects. Use it to trace automa
 ## Read a workflow
 
 - Choose **Search** in Project Explorer or press **Ctrl+Shift+F** (**Cmd+Shift+F** on Mac) to search names, activity types, and saved expressions across every loaded XAML file. Results are grouped by file. Select a result to open the activity, or select a declaration to see its row in **Variables** or **Arguments**. The result list stays open so you can follow the next match.
+- Click a name in **Variables** or **Arguments** to find its usages. Select a usage to jump to the activity and see the expression. For a workflow argument, the list also includes caller mappings from **Invoke Workflow File** activities whose saved paths resolve to that workflow. A path computed at runtime can only be traced manually.
+- Click a filename to fold or unfold its matches. With several matching files, choose **Collapse files** and open only the files you want to inspect. **Back to search** restores your text query after viewing usages.
 - Select a state or flowchart node to highlight its outgoing routes and destinations. Double-click to open it. **Reading size** keeps large diagrams legible while you scroll. **Fit diagram** shows the whole map.
 - Follow the arrows in a sequence. Within an activity, the canvas groups the loop body, **Then** and **Else** branches, named switch cases, and **Try**, **Catches**, and **Finally** sections. Assignments show the destination alongside the assigned value.
 - Collapse a complex activity to see its summary, or choose **Use saved folds** to apply the expanded and collapsed states recorded in the XAML. **View parent** moves up one level within the current workflow.
